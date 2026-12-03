@@ -3,6 +3,8 @@ const { initializeApp } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldValue, Timestamp } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
+const { validRequestId, fingerprintCheckout, matchingFingerprint } = require("./checkout-idempotency.cjs");
+const { validateBusinessSettings } = require("./business-settings.cjs");
 initializeApp();
 const db = getFirestore();
 
@@ -187,8 +189,30 @@ exports.placeOrder = onCall({enforceAppCheck:true}, async request => {
   if (!items.length || items.length > 50) throw new HttpsError("invalid-argument", "Invalid cart.");
   if (!["PICKUP", "DELIVERY"].includes(fulfilment)) throw new HttpsError("invalid-argument", "Invalid fulfilment type.");
   if (!["ASAP", "SCHEDULED"].includes(timingType)) throw new HttpsError("invalid-argument", "Invalid order timing.");
-  if (!requestId) throw new HttpsError("invalid-argument", "Missing request ID.");
+  if (!validRequestId(requestId)) throw new HttpsError("invalid-argument", "Invalid request ID.");
+  const fingerprint = fingerprintCheckout(data);
 
+  const idem = db.collection("order_requests").doc(`${uid}_${requestId}`);
+  const existing = await idem.get();
+  if (existing.exists) {
+    const prior = existing.data() || {};
+    if (!matchingFingerprint(prior, fingerprint)) throw new HttpsError("already-exists", "This request ID belongs to a different checkout.");
+    // Older idempotency records may not contain the full financial summary;
+    // recover it from the authoritative order document when possible.
+    const priorOrder = prior.orderId
+      ? ((await db.collection("orders").doc(String(prior.orderId)).get()).data() || {})
+      : {};
+    return {
+      orderId: prior.orderId,
+      orderNumber: prior.orderNumber,
+      subtotal: int(prior.subtotal, int(priorOrder.subtotal, 0)),
+      discount: int(prior.discount, int(priorOrder.discount, 0)),
+      promotionTitle: String(prior.promotionTitle || priorOrder.promotionTitle || ""),
+      deliveryFee: int(prior.deliveryFee, int(priorOrder.deliveryFee, 0)),
+      total: int(prior.total, int(priorOrder.total, 0)),
+      duplicate: true
+    };
+  }
   const brand = (await db.collection("settings").doc("brand").get()).data() || {};
   await businessOpen(fulfilment);
 
@@ -205,25 +229,6 @@ exports.placeOrder = onCall({enforceAppCheck:true}, async request => {
     throw new HttpsError("invalid-argument", "ASAP orders must not include a scheduled time.");
   }
 
-  const idem = db.collection("order_requests").doc(`${uid}_${requestId}`);
-  const existing = await idem.get();
-  if (existing.exists) {
-    const prior = existing.data() || {};
-    // Older idempotency records may not contain the full financial summary;
-    // recover it from the authoritative order document when possible.
-    const priorOrder = prior.orderId
-      ? ((await db.collection("orders").doc(String(prior.orderId)).get()).data() || {})
-      : {};
-    return {
-      ...prior,
-      subtotal: int(prior.subtotal, int(priorOrder.subtotal, 0)),
-      discount: int(prior.discount, int(priorOrder.discount, 0)),
-      promotionTitle: String(prior.promotionTitle || priorOrder.promotionTitle || ""),
-      deliveryFee: int(prior.deliveryFee, int(priorOrder.deliveryFee, 0)),
-      total: int(prior.total, int(priorOrder.total, 0)),
-      duplicate: true
-    };
-  }
   const slotId = timingType === "SCHEDULED" ? String(scheduledStartAt) : null;
   const slotRef = slotId ? db.collection("order_slots").doc(slotId) : null;
   const maxOrdersPerSlot = Math.max(1, Math.min(50, int(brand.maxScheduledOrdersPerSlot, 8)));
@@ -338,7 +343,10 @@ exports.placeOrder = onCall({enforceAppCheck:true}, async request => {
     // an already-created order is not announced twice after a retry.
     created = false;
     const e = await tx.get(idem);
-    if (e.exists) return;
+    if (e.exists) {
+      if (!matchingFingerprint(e.data() || {}, fingerprint)) throw new HttpsError("already-exists", "This request ID belongs to a different checkout.");
+      return;
+    }
     let slot = null;
     if (slotRef) {
       const slotSnap = await tx.get(slotRef);
@@ -351,6 +359,7 @@ exports.placeOrder = onCall({enforceAppCheck:true}, async request => {
       orderId: orderRef.id,
       orderNumber,
       userId: uid,
+      fingerprint,
       subtotal,
       discount: promo.discount,
       promotionTitle: promo.promotionTitle,
@@ -379,6 +388,36 @@ exports.placeOrder = onCall({enforceAppCheck:true}, async request => {
     total: int(final.total, total),
     duplicate: !created
   };
+});
+
+
+/** Atomic owner settings update: public brand and the trusted checkout settings agree. */
+exports.adminUpdateBusinessSettings = onCall({enforceAppCheck:true}, async request => {
+  requireAdmin(request);
+  let brand;
+  try { brand = validateBusinessSettings(request.data); }
+  catch (e) { throw new HttpsError("invalid-argument", e.message); }
+  const batch = db.batch();
+  batch.set(db.collection("settings").doc("brand"), {...brand, updatedAt:FieldValue.serverTimestamp()}, {merge:true});
+  batch.set(db.collection("business_config").doc("hours"), {
+    acceptingOrders:brand.acceptingOrders, temporaryClosureMessage:brand.temporaryClosureMessage,
+    updatedAt:FieldValue.serverTimestamp()
+  }, {merge:true});
+  batch.set(db.collection("business_config").doc("delivery"), {
+    deliveryEnabled:brand.deliveryEnabled,pickupEnabled:brand.pickupEnabled,
+    deliveryFee:brand.deliveryFee,deliveryBaseFee:brand.deliveryBaseFee,
+    deliveryPerKm:brand.deliveryPerKm,deliveryFreeAbove:brand.deliveryFreeAbove,
+    deliveryMaxKm:brand.deliveryMaxKm,storeLatitude:brand.storeLatitude,
+    storeLongitude:brand.storeLongitude,minimumOrder:brand.minimumOrder,
+    updatedAt:FieldValue.serverTimestamp()
+  }, {merge:true});
+  batch.set(db.collection("admin_audit_logs").doc(), {
+    adminUid:request.auth.uid,action:"BUSINESS_SETTINGS_UPDATED",targetId:"brand",
+    changes:{acceptingOrders:brand.acceptingOrders,deliveryEnabled:brand.deliveryEnabled,pickupEnabled:brand.pickupEnabled},
+    createdAt:FieldValue.serverTimestamp()
+  });
+  await batch.commit();
+  return {success:true};
 });
 
 exports.adminCreateProduct = onCall({enforceAppCheck:true}, async request => {

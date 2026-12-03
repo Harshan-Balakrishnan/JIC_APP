@@ -264,23 +264,9 @@ class FirebaseSettingsRepository(
 
     override suspend fun updateSettings(settings: AppSettings): Result<Unit> = runCatching {
         val ready = uploadBrandImages(settings)
-        db.collection("settings").document("brand").set(ready.toMap()).await()
-        db.collection("business_config").document("hours").set(mapOf(
-            "acceptingOrders" to ready.acceptingOrders,
-            "temporaryClosureMessage" to ready.temporaryClosureMessage
-        ), com.google.firebase.firestore.SetOptions.merge()).await()
-        db.collection("business_config").document("delivery").set(mapOf(
-            "deliveryEnabled" to ready.deliveryEnabled,
-            "pickupEnabled" to ready.pickupEnabled,
-            "deliveryFee" to ready.deliveryFee,
-            "deliveryBaseFee" to ready.deliveryBaseFee,
-            "deliveryPerKm" to ready.deliveryPerKm,
-            "deliveryFreeAbove" to ready.deliveryFreeAbove,
-            "deliveryMaxKm" to ready.deliveryMaxKm,
-            "storeLatitude" to ready.storeLatitude,
-            "storeLongitude" to ready.storeLongitude,
-            "minimumOrder" to ready.minimumOrder
-        ), com.google.firebase.firestore.SetOptions.merge()).await()
+        FirebaseFunctions.getInstance().getHttpsCallable("adminUpdateBusinessSettings")
+            .call(ready.toMap()).await()
+        Unit
     }
 
     private suspend fun uploadBrandImages(settings: AppSettings): AppSettings {

@@ -5,7 +5,8 @@
   "scripts": {
     "serve": "firebase emulators:start --only functions,firestore,auth,storage",
     "deploy": "firebase deploy --only functions",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node --test foundation.test.cjs"
   },
   "dependencies": {
     "firebase-admin": "^14.2.0",
