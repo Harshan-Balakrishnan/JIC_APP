@@ -1,0 +1,5 @@
+# Android and Functions ERP preview
+
+Set -PUSE_FIREBASE=true -PUSE_ERP_PREVIEW=true in a debug/staging build only; release preview is deliberately blocked. The mapped ERP projection is read-only, no checkout or product administration is allowed and fractional-rupee items are withheld until the Android money model is migrated. Cached, invalid and stale data is not shown as current. The backend blocks new legacy orders whenever a publication exists, or JIC_ERP_CATALOGUE_MODE is set to erp-preview (unknown mode also fails closed); committed replay stays available.
+
+The publisher under functions/tools accepts an ERP export and bindings. Two arguments validate only; --apply requires both a loopback Firestore emulator and a synthetic demo-jic project. No cloud publish option exists. Verify client app compilation, emulator rules and order block with the chosen staging Firebase configuration before any commercial rollout. The actual ERP reservation service does not exist yet; do not collect payment based on this preview.

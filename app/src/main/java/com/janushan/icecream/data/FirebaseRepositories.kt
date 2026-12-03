@@ -7,6 +7,9 @@ import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.storage.FirebaseStorage
 import android.content.Context
 import android.net.Uri
+import com.google.firebase.firestore.MetadataChanges
+import com.janushan.icecream.BuildConfig
+import kotlinx.coroutines.delay
 import com.janushan.icecream.domain.model.*
 import com.janushan.icecream.domain.repository.*
 import kotlinx.coroutines.channels.awaitClose
@@ -18,10 +21,11 @@ class FirebaseProductRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance(),
     private val storage: FirebaseStorage = FirebaseStorage.getInstance()
 ) : ProductRepository {
-    override fun observeProducts(): Flow<List<Product>> = callbackFlow {
+    private fun observeEditorialProducts(): Flow<List<Product>> = callbackFlow {
         val registration = db.collection("products").whereEqualTo("archived", false)
-            .addSnapshotListener { snap, err ->
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
                 if(err!=null){ close(err); return@addSnapshotListener }
+                if(BuildConfig.USE_ERP_PREVIEW && (snap == null || snap.metadata.isFromCache || snap.metadata.hasPendingWrites())) { trySend(emptyList()); return@addSnapshotListener }
                 val list=snap?.documents?.map { d ->
                     Product(
                         id=d.id,
@@ -56,14 +60,30 @@ class FirebaseProductRepository(
             }
         awaitClose { registration.remove() }
     }
+    private fun observePublication(): Flow<Map<String,Any>?> = callbackFlow {
+        val registration=db.collection("catalogue_publication").document("current")
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
+                if(err!=null || snap==null || !snap.exists() || snap.metadata.isFromCache || snap.metadata.hasPendingWrites()) trySend(null)
+                else trySend(snap.data)
+            }
+        awaitClose { registration.remove() }
+    }
+    private fun previewClock(): Flow<Long> = flow { while(true) { emit(System.currentTimeMillis()); delay(15_000L) } }
+    override fun observeProducts(): Flow<List<Product>> =
+        if(!BuildConfig.USE_ERP_PREVIEW) observeEditorialProducts()
+        else combine(observeEditorialProducts(),observePublication(),previewClock()) { editorial,publication,now ->
+            ErpCataloguePreview.merge(editorial,publication,now)
+        }
     override fun observeProduct(id: String): Flow<Product?> = observeProducts().map { it.firstOrNull { p -> p.id==id } }
 
     override suspend fun updateProduct(product: Product): Result<Unit> = runCatching {
+        require(!BuildConfig.USE_ERP_PREVIEW) { "ERP catalogue preview is read-only." }
         val ready = uploadLocalImageIfNeeded(product)
         db.collection("products").document(ready.id).set(ready.toMap()).await()
     }
 
     override suspend fun addProduct(product: Product): Result<Unit> = runCatching {
+        require(!BuildConfig.USE_ERP_PREVIEW) { "ERP catalogue preview is read-only." }
         val id = product.id.ifBlank { java.util.UUID.randomUUID().toString() }
         val ready = uploadLocalImageIfNeeded(product.copy(id = id))
         db.collection("products").document(id).set(ready.toMap()).await()

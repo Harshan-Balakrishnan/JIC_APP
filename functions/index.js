@@ -7,6 +7,7 @@ const { getStorage } = require("firebase-admin/storage");
 const { MAX_RECEIPT_BYTES, receiptPathFor, receiptDigest, reviewIntent, orderAmountMinor } = require("./payment-evidence.cjs");
 const { validRequestId, fingerprintCheckout, matchingFingerprint } = require("./checkout-idempotency.cjs");
 const { validateBusinessSettings } = require("./business-settings.cjs");
+const { blocksCheckout } = require("./publication-v1.cjs");
 initializeApp();
 const db = getFirestore();
 
@@ -215,6 +216,9 @@ exports.placeOrder = onCall({enforceAppCheck:true}, async request => {
       duplicate: true
     };
   }
+  const publicationRef=db.collection("catalogue_publication").doc("current");
+  const projectionExists=(await publicationRef.get()).exists;
+  if(blocksCheckout({mode:process.env.JIC_ERP_CATALOGUE_MODE,publicationExists:projectionExists})) throw new HttpsError("failed-precondition","ERP catalogue preview is read-only. Contact Janushan to confirm your order.");
   const brand = (await db.collection("settings").doc("brand").get()).data() || {};
   await businessOpen(fulfilment);
 
@@ -349,6 +353,9 @@ exports.placeOrder = onCall({enforceAppCheck:true}, async request => {
       if (!matchingFingerprint(e.data() || {}, fingerprint)) throw new HttpsError("already-exists", "This request ID belongs to a different checkout.");
       return;
     }
+    // Repeat the guard inside the same transaction as order creation, after legitimate replay.
+    const publicationAtCommit=await tx.get(publicationRef);
+    if(blocksCheckout({mode:process.env.JIC_ERP_CATALOGUE_MODE,publicationExists:publicationAtCommit.exists})) throw new HttpsError("failed-precondition","ERP catalogue preview is read-only.");
     let slot = null;
     if (slotRef) {
       const slotSnap = await tx.get(slotRef);

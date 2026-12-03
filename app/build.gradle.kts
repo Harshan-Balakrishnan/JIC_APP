@@ -6,6 +6,8 @@ plugins {
 // Firebase is opt-in for local demo builds, but a release build must never silently
 // ship the demo repositories (which intentionally include a demo admin path).
 val useFirebase = (project.findProperty("USE_FIREBASE") as String?)?.toBoolean() ?: false
+val useErpPreview = (project.findProperty("USE_ERP_PREVIEW") as String?)?.toBoolean() ?: false
+if (useErpPreview && !useFirebase) throw GradleException("ERP preview requires a staging Firebase configuration.")
 val googleServicesFile = file("google-services.json")
 if (useFirebase) {
     if (!googleServicesFile.isFile) {
@@ -17,6 +19,7 @@ if (useFirebase) {
 tasks.configureEach {
     if (name == "preReleaseBuild") {
         doFirst {
+            if (useErpPreview) throw GradleException("ERP preview is restricted to debug/staging builds.")
             if (!useFirebase) {
                 throw GradleException("Release builds are blocked while USE_FIREBASE=false because demo repositories and demo admin access are not suitable for a real business. Configure Firebase and build with -PUSE_FIREBASE=true.")
             }
@@ -39,6 +42,7 @@ android {
         vectorDrawables.useSupportLibrary = true
 
         buildConfigField("boolean", "USE_FIREBASE", useFirebase.toString())
+        buildConfigField("boolean", "USE_ERP_PREVIEW", useErpPreview.toString())
     }
 
     buildTypes {

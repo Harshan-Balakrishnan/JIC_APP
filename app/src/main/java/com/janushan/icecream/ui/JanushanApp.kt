@@ -794,7 +794,7 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     val featured = (state.products.firstOrNull { it.featured } ?: state.products.firstOrNull())?.localized(state.language)
-    val popularProducts = state.products.filter { it.popular && it.isPurchasable }.sortedBy { it.displayOrder }
+    val popularProducts = state.products.filter { it.popular && (it.isPurchasable || it.previewOnly) }.sortedBy { it.displayOrder }
     val latestOrder = state.orders.firstOrNull()
     val activePromo = state.promotions.firstOrNull(::isPromotionCurrentlyActive)
     val cartCount = state.cart.sumOf { it.quantity }
@@ -1683,7 +1683,7 @@ fun ProductDetailsScreen(
                         }
                         Text("Rs. ${display.price}", color = RoyalBlue, fontSize = 24.sp, fontWeight = FontWeight.Black)
                         Surface(color = if (product.isPurchasable) Color(0xFFE7F7ED) else Color(0xFFFFE8EA), shape = RoundedCornerShape(50.dp)) {
-                            Text(if (product.isPurchasable) "Available now" else if (product.stockManaged && product.stockQuantity <= 0) "Sold out" else "Currently unavailable", color = if (product.isPurchasable) Color(0xFF168A4C) else BrandRed, fontSize = 8.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                            Text(if (product.previewOnly) "ERP preview • confirm with JIC" else if (product.isPurchasable) "Available now" else if (product.stockManaged && product.stockQuantity <= 0) "Sold out" else "Currently unavailable", color = if (product.isPurchasable) Color(0xFF168A4C) else BrandRed, fontSize = 8.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
                         }
                         Text(display.description.ifBlank { "A Janushan favourite made for a sweet moment." }, color = Color(0xFF4B5563), fontSize = 11.sp, lineHeight = 17.sp)
                         if (product.flavourOptions.isNotEmpty()) {
@@ -1896,7 +1896,7 @@ fun CheckoutScreen(
         FulfilmentType.PICKUP -> state.settings.pickupEnabled
         FulfilmentType.DELIVERY -> deliveryAllowed && state.deliveryQuote.available
     }
-    val canPlace = state.cart.isNotEmpty() &&
+    val canPlace = !BuildConfig.USE_ERP_PREVIEW && state.cart.isNotEmpty() &&
         paymentOptions.isNotEmpty() &&
         fulfilmentAvailable &&
         !(state.settings.minimumOrder > 0 && subtotal < state.settings.minimumOrder) &&
@@ -1910,6 +1910,7 @@ fun CheckoutScreen(
         bottomBar = {
             if (createdOrder == null) Surface(color = Navy, contentColor = White) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if(BuildConfig.USE_ERP_PREVIEW) Text("ERP catalogue preview is read-only. Contact Janushan to confirm stock and your order.", color = Gold, fontWeight = FontWeight.Bold)
                     Row { Text("Total", Modifier.weight(1f)); Text("Rs. $total", fontSize = 22.sp, fontWeight = FontWeight.Black) }
                     JanushanPrimaryButton(
                         if (loading) "Securing your order…" else "Place Order • Rs. $total",
