@@ -1,0 +1,106 @@
+[
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/mipmap-xxhdpi_ic_launcher.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/mipmap-xxhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/drawable_ic_launcher_foreground_layer.xml.flat",
+        "source": "com.janushan.icecream.app-main-5:/drawable/ic_launcher_foreground_layer.xml"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/mipmap-hdpi_ic_launcher_round.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/mipmap-hdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/drawable-nodpi_jic_logo_transparent.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/drawable-nodpi/jic_logo_transparent.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/mipmap-xxxhdpi_ic_launcher_round.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/mipmap-xxxhdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/mipmap-hdpi_ic_launcher.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/mipmap-hdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/drawable-nodpi_mascot_peek.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/drawable-nodpi/mascot_peek.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/drawable-nodpi_mascot_birthday.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/drawable-nodpi/mascot_birthday.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/drawable-nodpi_janushan_logo.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/drawable-nodpi/janushan_logo.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/drawable-nodpi_mascot_wave.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/drawable-nodpi/mascot_wave.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/mipmap-xxhdpi_ic_launcher_round.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/mipmap-xxhdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/drawable-nodpi_mascot_scoop.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/drawable-nodpi/mascot_scoop.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/mipmap-xhdpi_ic_launcher.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/mipmap-xhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/mipmap-mdpi_ic_launcher.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/mipmap-mdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/mipmap-mdpi_ic_launcher_round.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/mipmap-mdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/drawable-nodpi_mascot_offer.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/drawable-nodpi/mascot_offer.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/drawable-nodpi_mascot_tub.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/drawable-nodpi/mascot_tub.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/drawable-nodpi_mascot_christmas.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/drawable-nodpi/mascot_christmas.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/drawable_ic_notification.xml.flat",
+        "source": "com.janushan.icecream.app-main-5:/drawable/ic_notification.xml"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/drawable-nodpi_mascot_thumbs.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/drawable-nodpi/mascot_thumbs.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/drawable-nodpi_jic_logo_blue.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/drawable-nodpi/jic_logo_blue.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/drawable-nodpi_jic_banner.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/drawable-nodpi/jic_banner.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/mipmap-xxxhdpi_ic_launcher.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/mipmap-xxxhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/mipmap-xhdpi_ic_launcher_round.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/mipmap-xhdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/drawable-nodpi_janu_peeking.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/drawable-nodpi/janu_peeking.png"
+    },
+    {
+        "merged": "com.janushan.icecream.app-debug-3:/drawable-nodpi_ic_launcher_foreground.png.flat",
+        "source": "com.janushan.icecream.app-main-5:/drawable-nodpi/ic_launcher_foreground.png"
+    }
+]

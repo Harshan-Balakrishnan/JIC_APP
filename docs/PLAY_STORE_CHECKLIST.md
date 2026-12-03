@@ -1,0 +1,25 @@
+# Janushan Ice Cream — Play Store Release Checklist
+
+- [ ] Production Firebase project configured
+- [ ] `app/google-services.json` added locally (not committed)
+- [ ] `USE_FIREBASE=true`
+- [ ] Google services Gradle plugin enabled
+- [ ] Firestore/Storage rules deployed and tested
+- [ ] App Check Play Integrity enabled and monitored
+- [ ] Only authorized admin accounts have `admin=true`
+- [ ] Real delivery zones/fees/hours entered
+- [ ] Real products/photos entered
+- [ ] Rewards and promotion business rules approved
+- [ ] Notification permission/deep links tested
+- [ ] English/Tamil/Sinhala reviewed by native speakers
+- [ ] TalkBack, large font, small phone and tablet QA
+- [ ] Offline/cart failure flows tested
+- [ ] Duplicate order/idempotency test passes
+- [ ] Price/availability tampering tests pass
+- [ ] Release signing/upload key stored securely
+- [ ] Release `.aab` installed/tested through Play internal track
+- [ ] Privacy policy published
+- [ ] Play Data Safety form accurate
+- [ ] Account deletion workflow complete
+- [ ] Store listing screenshots and feature graphic prepared
+- [ ] Internal/closed pilot with Janushan staff succeeds

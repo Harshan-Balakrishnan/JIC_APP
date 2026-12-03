@@ -1,0 +1,4 @@
+DO NOT rename this text into a fake production credential.
+Download the real google-services.json from Firebase Console for package:
+com.janushan.icecream
+and place it at app/google-services.json.

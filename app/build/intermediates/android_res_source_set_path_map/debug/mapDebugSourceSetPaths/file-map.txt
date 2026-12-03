@@ -1,0 +1,7 @@
+com.janushan.icecream.app-updated_navigation_xml-0 D:\JIC_APP\app\build\generated\updated_navigation_xml\debug
+com.janushan.icecream.app-packageDebugResources-1 D:\JIC_APP\app\build\intermediates\incremental\debug\packageDebugResources\merged.dir
+com.janushan.icecream.app-packageDebugResources-2 D:\JIC_APP\app\build\intermediates\incremental\debug\packageDebugResources\stripped.dir
+com.janushan.icecream.app-debug-3 D:\JIC_APP\app\build\intermediates\merged_res\debug\mergeDebugResources
+com.janushan.icecream.app-debug-4 D:\JIC_APP\app\src\debug\res
+com.janushan.icecream.app-main-5 D:\JIC_APP\app\src\main\res
+gradleHome-0 E:\.gradle
