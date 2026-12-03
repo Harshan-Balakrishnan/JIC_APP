@@ -75,7 +75,10 @@ class AppViewModel(application: Application): AndroidViewModel(application){
         }
         viewModelScope.launch {
             AppContainer.products.observeProducts()
-                .catch { _events.tryEmit("Unable to refresh products right now.") }
+                .catch {
+                    if (BuildConfig.USE_ERP_PREVIEW) _state.update { it.copy(products = emptyList()) }
+                    _events.tryEmit("Unable to refresh products right now.")
+                }
                 .collect { p -> _state.update { it.copy(products = p.filterNot(Product::archived)) } }
         }
         viewModelScope.launch {
