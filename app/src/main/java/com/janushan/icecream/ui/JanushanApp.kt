@@ -10,7 +10,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.Calendar
 import com.janushan.icecream.core.location.LocationHelper
-import com.janushan.icecream.core.payment.ReceiptOcr
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
@@ -1942,8 +1941,9 @@ fun CheckoutScreen(
                             Text("BANK TRANSFER RECEIPT", color = Gold, fontWeight = FontWeight.Black, fontSize = 11.sp)
                             Text("Order ${submittedOrder.orderNumber}", fontSize = 24.sp, fontWeight = FontWeight.Black)
                             Text("Rs. ${submittedOrder.total}", color = Gold, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                            Text("Upload the original receipt. OCR reads visible receipt text and performs basic amount/account/date/reference checks. It does not prove payment authenticity; final confirmation is performed during payment review.", color = checkoutMuted, fontSize = 12.sp)
-                            OutlinedButton(onClick = { receiptPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = White)) { Icon(Icons.Default.UploadFile, null); Spacer(Modifier.width(8.dp)); Text(if (receiptUri == null) "Choose Receipt" else "Replace Receipt") }
+                            JanuPaymentSteps(receiptUri != null, receiptBusy)
+                            Text("Upload an original JPEG, PNG or WebP receipt. Your image is handled as private supporting evidence. Payment is confirmed only after the Janushan team matches the actual bank credit, never from a screenshot alone.", color = checkoutMuted, fontSize = 12.sp)
+                            OutlinedButton(onClick = { receiptPicker.launch(arrayOf("image/jpeg","image/png","image/webp")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = White)) { Icon(Icons.Default.UploadFile, null); Spacer(Modifier.width(8.dp)); Text(if (receiptUri == null) "Choose Receipt" else "Replace Receipt") }
                             receiptUri?.let { uri ->
                                 Text("Receipt selected", color = Gold, fontWeight = FontWeight.Bold)
                                 if (receiptMessage.isNotBlank()) Text(receiptMessage, color = checkoutMuted, fontSize = 11.sp)
@@ -1952,8 +1952,7 @@ fun CheckoutScreen(
                                     onClick = {
                                         receiptBusy = true
                                         scope.launch {
-                                            val text = ReceiptOcr.read(context, android.net.Uri.parse(uri))
-                                            vm.submitBankReceipt(submittedOrder.id, uri, text) { result ->
+                                            vm.submitBankReceipt(submittedOrder.id, uri, "") { result ->
                                                 receiptBusy = false
                                                 result.onSuccess { status -> receiptMessage = if (status == PaymentStatus.PENDING_REVIEW) "Receipt received. It is queued for payment verification." else "Payment status: $status"; if (status == PaymentStatus.PENDING_REVIEW) onSuccess(submittedOrder) }.onFailure { receiptMessage = it.message ?: "Receipt submission failed." }
                                             }
@@ -3224,8 +3223,8 @@ fun AdminScreen(
                             message = if (result.isSuccess) "Order ${order.orderNumber} updated" else result.exceptionOrNull()?.message
                             if (result.isSuccess) vm.refreshBusinessAnalytics()
                         }
-                    }, onPaymentReview = { paymentStatus ->
-                        vm.reviewPayment(order.id, paymentStatus) { result ->
+                    }, onPaymentReview = { paymentStatus, reference, amountMinor, reason ->
+                        vm.reviewPayment(order.id, paymentStatus, reference, amountMinor, reason) { result ->
                             message = if (result.isSuccess) "Payment status updated" else result.exceptionOrNull()?.message
                             if (result.isSuccess) vm.refreshBusinessAnalytics()
                         }
@@ -3861,7 +3860,7 @@ private fun AdminToggle(
 private fun AdminOrderRow(
     order: CustomerOrder,
     onStatusChange: (OrderStatus) -> Unit,
-    onPaymentReview: (PaymentStatus) -> Unit
+    onPaymentReview: (PaymentStatus, String, Long?, String) -> Unit
 ) {
     var expanded by remember(order.status) { mutableStateOf(false) }
 
@@ -3891,16 +3890,7 @@ private fun AdminOrderRow(
             }
 
             if (order.paymentMethod == PaymentMethod.BANK_TRANSFER) {
-                Surface(color = if (order.paymentStatus == PaymentStatus.VERIFIED) Color(0xFF123E2B) else Gold.copy(alpha = .10f), shape = RoundedCornerShape(14.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("BANK TRANSFER • ${order.paymentStatus.name.replace('_', ' ')}", color = Gold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                        if (order.receiptUrl.isNotBlank()) Text("Receipt uploaded", color = TextSecondary, fontSize = 11.sp)
-                        if (order.paymentStatus != PaymentStatus.VERIFIED) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { onPaymentReview(PaymentStatus.VERIFIED) }, modifier = Modifier.weight(1f)) { Text("Verify") }
-                            OutlinedButton(onClick = { onPaymentReview(PaymentStatus.REJECTED) }, modifier = Modifier.weight(1f)) { Text("Reject") }
-                        }
-                    }
-                }
+                BankEvidencePanel(order, onPaymentReview)
             }
 
             Box {

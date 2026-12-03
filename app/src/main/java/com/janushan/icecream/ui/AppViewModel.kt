@@ -480,8 +480,8 @@ class AppViewModel(application: Application): AndroidViewModel(application){
         onResult(safeRepositoryResult { AppContainer.orders.submitBankReceipt(orderId, receiptUri, ocrText) })
     }
 
-    fun reviewPayment(orderId: String, status: PaymentStatus, onResult: (Result<Unit>) -> Unit = {}) = viewModelScope.launch {
-        onResult(safeRepositoryResult { AppContainer.orders.reviewPayment(orderId, status) })
+    fun reviewPayment(orderId: String, status: PaymentStatus, bankReference: String, receivedAmountMinor: Long?, reason: String, onResult: (Result<Unit>) -> Unit = {}) = viewModelScope.launch {
+        onResult(safeRepositoryResult { AppContainer.orders.reviewPayment(orderId, status, bankReference, receivedAmountMinor, reason) })
     }
 
     override fun onCleared() {

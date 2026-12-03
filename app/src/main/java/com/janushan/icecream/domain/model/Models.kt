@@ -124,7 +124,9 @@ data class CustomerOrder(
     val deliveryAddress: String = "",
     val deliveryLatitude: Double? = null,
     val deliveryLongitude: Double? = null,
-    val receiptUrl: String = ""
+    val receiptUrl: String = "", // legacy only; new receipts use authenticated storage paths
+    val receiptPath: String = "",
+    val paymentReviewReason: String = ""
 )
 
 data class DeliveryQuote(val available: Boolean = false, val fee: Int = 0, val distanceKm: Double = 0.0, val message: String = "")

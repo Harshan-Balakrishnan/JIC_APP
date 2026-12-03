@@ -3,6 +3,8 @@ const { initializeApp } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldValue, Timestamp } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
+const { getStorage } = require("firebase-admin/storage");
+const { MAX_RECEIPT_BYTES, receiptPathFor, receiptDigest, reviewIntent, orderAmountMinor } = require("./payment-evidence.cjs");
 const { validRequestId, fingerprintCheckout, matchingFingerprint } = require("./checkout-idempotency.cjs");
 const { validateBusinessSettings } = require("./business-settings.cjs");
 initializeApp();
@@ -652,24 +654,73 @@ exports.adminUpdateOrderStatus = onCall({enforceAppCheck:true}, async request =>
 
 
 exports.verifyBankReceipt = onCall({enforceAppCheck:true}, async request => {
-  const uid=requireAuth(request); const orderId=String(request.data?.orderId||"").trim(); const receiptUrl=String(request.data?.receiptUrl||"").trim(); const ocrText=String(request.data?.ocrText||"").slice(0,12000);
-  if(!orderId||!receiptUrl) throw new HttpsError("invalid-argument","Receipt information is incomplete.");
-  if(!receiptUrl.includes(`/payment_receipts/${uid}/${orderId}/`)) throw new HttpsError("permission-denied","Invalid receipt storage path.");
-  const ref=db.collection("orders").doc(orderId); const snap=await ref.get(); if(!snap.exists)throw new HttpsError("not-found","Order not found."); const order=snap.data(); if(order.userId!==uid)throw new HttpsError("permission-denied","You cannot submit a receipt for this order."); if(order.paymentMethod!=="BANK_TRANSFER")throw new HttpsError("failed-precondition","This order does not require a bank transfer receipt.");
-  const cfg=(await db.collection("settings").doc("brand").get()).data()||{}; const expectedAccount=String(cfg.bankAccountNumber||"").replace(/\D/g,""); const expectedAmount=Number(order.total||0); const normalized=ocrText.replace(/\s+/g," "); const digits=normalized.replace(/\D/g,"");
-  const amountMatch=digits.includes(String(expectedAmount)); const accountMatch=expectedAccount.length>=4&&digits.includes(expectedAccount.slice(-Math.min(8,expectedAccount.length))); const dateMatch=normalized.match(/\b(?:20\d{2})[-\/]\d{1,2}[-\/]\d{1,2}\b|\b\d{1,2}[-\/]\d{1,2}[-\/]20\d{2}\b/); let dateRecent=false; if(dateMatch){ const raw=dateMatch[0].replace(/[-\/]/g," ").split(/\s+/).map(Number); let dt=null; if(raw[0]>2000) dt=new Date(raw[0],raw[1]-1,raw[2]); else dt=new Date(raw[2],raw[1]-1,raw[0]); if(!Number.isNaN(dt?.getTime())) dateRecent=(Date.now()-dt.getTime())>=-86400000&&(Date.now()-dt.getTime())<=7*86400000; } const hasDate=Boolean(dateMatch); const hasReference=/(reference|transaction|transfer|trace|ref)[^\n]{0,80}/i.test(normalized);
-  const autoFlags={amountMatch,accountMatch,hasDate,dateRecent,hasReference};
-  await ref.update({receiptUrl,paymentStatus:"PENDING_REVIEW",receiptAutoChecks:autoFlags,receiptOcrPreview:ocrText.slice(0,2000),receiptSubmittedAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()});
-  await db.collection("payment_audit_logs").add({userId:uid,orderId,action:"BANK_RECEIPT_SUBMITTED",autoChecks:autoFlags,createdAt:FieldValue.serverTimestamp()});
-  return {status:"PENDING_REVIEW",autoChecks:autoFlags,message:"Receipt uploaded. Automated checks were completed; final payment confirmation requires bank-side verification."};
+  const uid=requireAuth(request);
+  const id=String(request.data?.orderId||"").trim();
+  if(!id||id.length>128||id.includes("/")) throw new HttpsError("invalid-argument","Invalid order.");
+  let path;
+  try { path=receiptPathFor(uid,id,request.data?.receiptPath); }
+  catch { throw new HttpsError("invalid-argument","Invalid receipt location."); }
+  const ref=db.collection("orders").doc(id);
+  const prior=await ref.get();
+  const order=prior.data();
+  if(!prior.exists||order.userId!==uid) throw new HttpsError("permission-denied","Order unavailable.");
+  if(order.paymentMethod!=="BANK_TRANSFER"||order.status!=="PENDING"||!["AWAITING_RECEIPT","REJECTED","PENDING_REVIEW"].includes(order.paymentStatus)) throw new HttpsError("failed-precondition","This order cannot accept a receipt.");
+  let sha;
+  try {
+    const file=getStorage().bucket().file(path);
+    const [metadata]=await file.getMetadata();
+    const size=Number(metadata.size);
+    if(!Number.isSafeInteger(size)||size<12||size>MAX_RECEIPT_BYTES) throw new Error("Invalid size");
+    const [bytes]=await file.download();
+    sha=receiptDigest(bytes,metadata);
+  } catch { throw new HttpsError("failed-precondition","The receipt image cannot be validated. Please select a JPEG, PNG or WebP image."); }
+  const claim=db.collection("payment_receipt_claims").doc(sha);
+  await db.runTransaction(async tx=>{
+    const snap=await tx.get(ref), claimSnap=await tx.get(claim), current=snap.data();
+    if(!current||current.userId!==uid||current.paymentMethod!=="BANK_TRANSFER"||current.status!=="PENDING") throw new HttpsError("failed-precondition","This order cannot accept a receipt.");
+    if(current.paymentStatus==="PENDING_REVIEW"&&current.receiptHash===sha) return;
+    if(!["AWAITING_RECEIPT","REJECTED","PENDING_REVIEW"].includes(current.paymentStatus)||
+       (current.paymentStatus==="PENDING_REVIEW"&&current.receiptHash)) throw new HttpsError("failed-precondition","Wait for the current review before resubmitting.");
+    if(claimSnap.exists) throw new HttpsError("failed-precondition","This receipt image has already been submitted. Contact Janushan for reconciliation.");
+    tx.create(claim,{orderId:id,userId:uid,createdAt:FieldValue.serverTimestamp()});
+    // The screenshot and customer-provided OCR are never proof of a bank credit.
+    tx.update(ref,{receiptPath:path,receiptHash:sha,receiptUrl:FieldValue.delete(),receiptOcrPreview:FieldValue.delete(),receiptAutoChecks:FieldValue.delete(),paymentReviewReason:FieldValue.delete(),paymentStatus:"PENDING_REVIEW",receiptSubmittedAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()});
+    tx.set(db.collection("payment_audit_logs").doc(),{userId:uid,orderId:id,action:"BANK_RECEIPT_RECEIVED",createdAt:FieldValue.serverTimestamp()});
+  });
+  return {status:"PENDING_REVIEW",message:"Receipt received. Only a bank-side reconciliation can confirm payment."};
 });
 
-
 exports.adminReviewPayment = onCall({enforceAppCheck:true}, async request => {
-  requireAdmin(request); const orderId=String(request.data?.orderId||"").trim(); const status=String(request.data?.status||""); if(!orderId||!["VERIFIED","REJECTED","PENDING_REVIEW"].includes(status)) throw new HttpsError("invalid-argument","Invalid payment review.");
-  const ref=db.collection("orders").doc(orderId); const snap=await ref.get(); if(!snap.exists) throw new HttpsError("not-found","Order not found.");
-  await ref.update({paymentStatus:status, paymentReviewedBy:request.auth.uid, paymentReviewedAt:FieldValue.serverTimestamp(), updatedAt:FieldValue.serverTimestamp()}); await audit(request.auth.uid,"PAYMENT_REVIEWED",orderId,{status});
-  return {success:true,status};
+  requireAdmin(request);
+  const id=String(request.data?.orderId||"").trim();
+  if(!id||id.length>128||id.includes("/")) throw new HttpsError("invalid-argument","Invalid order.");
+  let decision;
+  try { decision=reviewIntent(request.data); }
+  catch(e) { throw new HttpsError("invalid-argument",e.message); }
+  const ref=db.collection("orders").doc(id);
+  const bankClaim=decision.status==="VERIFIED"?db.collection("payment_verifications").doc(decision.referenceHash):null;
+  await db.runTransaction(async tx=>{
+    const snap=await tx.get(ref);
+    if(!snap.exists) throw new HttpsError("not-found","Order not found.");
+    const order=snap.data();
+    const previous=bankClaim?await tx.get(bankClaim):null;
+    if(order.paymentMethod!=="BANK_TRANSFER") throw new HttpsError("failed-precondition","Not a bank transfer.");
+    if(decision.status==="VERIFIED"&&order.paymentStatus==="VERIFIED"&&order.bankReferenceHash===decision.referenceHash&&order.bankReceivedAmountMinor===decision.receivedAmountMinor) return;
+    if(order.status!=="PENDING"||order.paymentStatus!=="PENDING_REVIEW"||!order.receiptHash||!order.receiptPath) throw new HttpsError("failed-precondition","Only a pending order with private receipt evidence can be reviewed.");
+    const fields={paymentStatus:decision.status,paymentReviewedBy:request.auth.uid,paymentReviewedAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()};
+    if(decision.status==="VERIFIED"){
+      let expected;
+      try { expected=orderAmountMinor(order.total); }
+      catch { throw new HttpsError("failed-precondition","Order total requires reconciliation."); }
+      if(decision.receivedAmountMinor!==expected) throw new HttpsError("failed-precondition","The actual credited amount must match the order total. Reconcile any variance separately.");
+      if(previous.exists) throw new HttpsError("failed-precondition","This bank reference has already been reconciled. Check the original credit.");
+      tx.create(bankClaim,{orderId:id,amountMinor:decision.receivedAmountMinor,referenceSuffix:decision.referenceSuffix,reviewedBy:request.auth.uid,createdAt:FieldValue.serverTimestamp()});
+      Object.assign(fields,{bankReferenceHash:decision.referenceHash,bankReferenceSuffix:decision.referenceSuffix,bankReceivedAmountMinor:decision.receivedAmountMinor});
+    } else fields.paymentReviewReason=decision.reason;
+    tx.update(ref,fields);
+    tx.set(db.collection("payment_audit_logs").doc(),{adminUid:request.auth.uid,orderId:id,action:"BANK_PAYMENT_REVIEWED",status:decision.status,createdAt:FieldValue.serverTimestamp()});
+  });
+  return {success:true,status:decision.status};
 });
 
 // One-time trusted local tooling should assign the first admin claim. Do NOT expose a public makeAdmin endpoint.

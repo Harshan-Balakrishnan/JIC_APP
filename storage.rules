@@ -16,7 +16,16 @@ service firebase.storage {
         && request.resource.contentType.matches('image/.*');
     }
     match /payment_receipts/{uid}/{orderId}/{fileName} {
-      allow write: if request.auth != null && request.auth.uid == uid && request.resource.size < 10 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
+      // Receipt objects are immutable; the trusted callable checks exact ownership and content.
+      allow create: if request.auth != null && request.auth.uid == uid
+        && fileName.matches('[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}[.](jpg|png|webp)')
+        && request.resource.size >= 12 && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType in ['image/jpeg','image/png','image/webp']
+        && firestore.get(/databases/(default)/documents/orders/$(orderId)).data.userId == uid
+        && firestore.get(/databases/(default)/documents/orders/$(orderId)).data.paymentMethod == 'BANK_TRANSFER'
+        && firestore.get(/databases/(default)/documents/orders/$(orderId)).data.status == 'PENDING'
+        && firestore.get(/databases/(default)/documents/orders/$(orderId)).data.paymentStatus in ['AWAITING_RECEIPT','REJECTED','PENDING_REVIEW'];
+      allow update, delete: if false;
       allow read: if request.auth != null && (request.auth.uid == uid || request.auth.token.admin == true);
     }
     match /{allPaths=**} { allow read, write: if false; }

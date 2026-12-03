@@ -32,6 +32,9 @@ service cloud.firestore {
       // Status, stock, payment and rewards transition only through callable functions.
       allow create, update, delete: if false;
     }
+    match /payment_receipt_claims/{id} { allow read, write: if false; }
+    match /payment_verifications/{id} { allow read, write: if false; }
+    match /payment_audit_logs/{id} { allow read, write: if false; }
     match /order_requests/{id} { allow read, write: if false; }
     match /order_slots/{id} { allow read, write: if false; }
     match /admin_audit_logs/{id} { allow read: if admin(); allow write: if false; }

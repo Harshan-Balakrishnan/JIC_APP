@@ -12,4 +12,4 @@ jobs:
         with:
           node-version: 22
       - run: node --check functions/index.js
-      - run: node --test functions/foundation.test.cjs contracts/catalogue-v1.test.cjs
+      - run: node --test functions/foundation.test.cjs functions/payment-evidence.test.cjs contracts/catalogue-v1.test.cjs

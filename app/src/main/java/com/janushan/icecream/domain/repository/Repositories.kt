@@ -22,7 +22,7 @@ interface OrderRepository {
     suspend fun place(items: List<CartItem>, fulfilment: FulfilmentType, deliveryFee: Int = 0, paymentMethod: PaymentMethod = if (fulfilment == FulfilmentType.DELIVERY) PaymentMethod.CASH_ON_DELIVERY else PaymentMethod.CASH_ON_PICKUP, deliveryAddress: String = "", deliveryLatitude: Double? = null, deliveryLongitude: Double? = null, timingType: OrderTimingType = OrderTimingType.ASAP, scheduledStartAt: Long? = null, promotionId: String? = null): Result<CustomerOrder>
     suspend fun updateOrderStatus(id: String, status: OrderStatus): Result<Unit> = Result.failure(UnsupportedOperationException("Order status editing is unavailable."))
     suspend fun submitBankReceipt(orderId: String, receiptUri: String, ocrText: String = ""): Result<PaymentStatus> = Result.failure(UnsupportedOperationException("Receipt verification is unavailable."))
-    suspend fun reviewPayment(orderId: String, status: PaymentStatus): Result<Unit> = Result.failure(UnsupportedOperationException("Payment review is unavailable."))
+    suspend fun reviewPayment(orderId: String, status: PaymentStatus, bankReference: String = "", receivedAmountMinor: Long? = null, reason: String = ""): Result<Unit> = Result.failure(UnsupportedOperationException("Payment review is unavailable."))
 }
 interface RewardRepository { fun observeSummary(): Flow<RewardSummary> }
 interface PromotionRepository {

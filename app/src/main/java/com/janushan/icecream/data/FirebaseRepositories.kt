@@ -148,6 +148,8 @@ class FirebaseOrderRepository(
             deliveryLatitude=getDouble("deliveryLatitude"),
             deliveryLongitude=getDouble("deliveryLongitude"),
             receiptUrl=getString("receiptUrl") ?: "",
+            receiptPath=getString("receiptPath") ?: "",
+            paymentReviewReason=getString("paymentReviewReason") ?: "",
             status=runCatching{OrderStatus.valueOf(getString("status")?:"PENDING")}.getOrDefault(OrderStatus.PENDING),
             createdAt=getTimestamp("createdAt")?.toDate()?.time ?: 0L,
             timingType=runCatching{OrderTimingType.valueOf(getString("timingType")?:"ASAP")}.getOrDefault(OrderTimingType.ASAP),
@@ -232,16 +234,22 @@ class FirebaseOrderRepository(
     override suspend fun submitBankReceipt(orderId: String, receiptUri: String, ocrText: String): Result<PaymentStatus> = runCatching {
         val uid = auth.currentUser?.uid ?: error("Please sign in first.")
         require(receiptUri.startsWith("content://")) { "Select a receipt image." }
-        val ref = FirebaseStorage.getInstance().reference.child("payment_receipts/$uid/$orderId/${System.currentTimeMillis()}.jpg")
-        val input = contextForReceipt?.contentResolver?.openInputStream(Uri.parse(receiptUri)) ?: error("Unable to read receipt image.")
-        input.use { ref.putStream(it).await() }
-        val url = ref.downloadUrl.await().toString()
-        val response = functions.getHttpsCallable("verifyBankReceipt").call(mapOf("orderId" to orderId, "receiptUrl" to url, "ocrText" to ocrText.take(12000))).await().data as Map<*, *>
+        val resolver = contextForReceipt?.contentResolver ?: error("Receipt access unavailable.")
+        val uri = Uri.parse(receiptUri)
+        val mime = resolver.getType(uri) ?: error("Select a JPEG, PNG or WebP image.")
+        val ext = when (mime) { "image/jpeg" -> "jpg"; "image/png" -> "png"; "image/webp" -> "webp"; else -> error("Select a JPEG, PNG or WebP image.") }
+        val path = "payment_receipts/$uid/$orderId/${java.util.UUID.randomUUID()}.$ext"
+        val ref = FirebaseStorage.getInstance().reference.child(path)
+        val input = resolver.openInputStream(uri) ?: error("Unable to read receipt image.")
+        val metadata = com.google.firebase.storage.StorageMetadata.Builder().setContentType(mime).build()
+        input.use { ref.putStream(it, metadata).await() }
+        val response = functions.getHttpsCallable("verifyBankReceipt").call(mapOf("orderId" to orderId, "receiptPath" to path)).await().data as Map<*, *>
         runCatching { PaymentStatus.valueOf(response["status"] as? String ?: PaymentStatus.PENDING_REVIEW.name) }.getOrDefault(PaymentStatus.PENDING_REVIEW)
     }
 
-    override suspend fun reviewPayment(orderId: String, status: PaymentStatus): Result<Unit> = runCatching {
-        functions.getHttpsCallable("adminReviewPayment").call(mapOf("orderId" to orderId, "status" to status.name)).await()
+    override suspend fun reviewPayment(orderId: String, status: PaymentStatus, bankReference: String, receivedAmountMinor: Long?, reason: String): Result<Unit> = runCatching {
+        functions.getHttpsCallable("adminReviewPayment").call(mapOf("orderId" to orderId, "status" to status.name, "bankReference" to bankReference, "receivedAmountMinor" to receivedAmountMinor, "reason" to reason)).await()
+        Unit
     }
 }
 
