@@ -1,13 +1,25 @@
-# One shared Firebase project: staged rules candidate
+# Separate Firebase projects: integration boundary
 
-Owner confirmed that the Android app and website use the same Firebase project. Their files `firestore.rules` and `storage.rules` are independent, incompatible deployment candidates: deploying either set separately can disrupt the other channel. Never deploy either one over the shared live project without a coordinated staging review.
+## Confirmed owner decision
 
-The new `firebase.preview.json` points to a **separate, read-only commercial preview candidate**. It supports the website and Android public editorial reads and the server-owned ERP publication. It blocks direct client commercial catalogue/promotion/image changes. Existing user ownership, order privacy, immutable receipt evidence, and server-only order/payment mutations remain enforced by the candidate. The website's own admin membership document is not automatically promoted into the Android admin custom claim. Owner must approve the identity migration and inventory editing workflow.
+The website and Android app use **different Firebase projects**. This document replaces the earlier, incorrect assumption that they share one Firebase project.
 
-Use a synthetic local emulator only, with an explicit demo project and no production credentials:
+Do not deploy a combined Firestore or Storage rules file to either project, configure either client to read the other project's Firebase data, copy authoritative inventory/prices/orders/payment decisions between projects, or treat a publication in one project as automatically available in the other.
 
-```
-firebase emulators:start --config firebase.preview.json --project demo-jic-shared --only firestore,storage
-```
+Each Firebase project may continue to serve its own app authentication, editorial content, media, notifications and app-specific features during migration. They remain separate until an explicitly approved identity and migration plan says otherwise.
 
-This config is not the default deployment config and no rules have been deployed. Before rollout verify: website active-only reads, Android archived=false catalogue query, owner and cross-user order access, anonymous/private receipt denial, allowed owner receipt creation for eligible orders, immutable files, rejection of unrelated order/UID paths, admin claim review, all required editorial data fields and public-safe classification, and ERP publication expiry. Source review is not emulator validation. Test the exact candidate together with the staging app and website; keep a verified export of current live rules for rollback. No production data or credentials are included.
+## ERP integration direction
+
+JIC ERP Pro is intended to become the authoritative source for product catalogue, SKU/location mappings, prices, physical inventory, orders, payment reconciliation, POS and accounting.
+
+The website and Android app will consume an ERP-owned, versioned API. They do not need to share Firebase to do this. The ERP API must validate future authenticated requests against approved identity issuers for each client; a token from one Firebase project must not be assumed valid in the other.
+
+## Existing Firestore publication preview
+
+The current catalogue_publication/current implementation is a legacy staging experiment tied to a Firebase project. It is **not** the final cross-channel transport and must not be treated as a live ERP integration. Keep ERP preview flags disabled until the direct ERP API client is implemented and tested, or until a separately approved staging publisher for each Firebase project is designed.
+
+The emulator-only publisher remains local synthetic tooling. It does not deploy rules or write to a production Firebase project.
+
+## Required validation
+
+Before any future Firebase rule change, test that project's own current rules and storage access independently in its own non-production emulator/project. Verify users cannot access another customer's orders or private receipt evidence and only trusted server code can change order/payment state. Do not change either Firebase project's production rules as part of this PR.
