@@ -1,0 +1,25 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Shared preview reads approved public assets. Direct client asset writes are withheld.
+    match /website/{allPaths=**} { allow read: if true; allow write: if false; }
+    match /products/{allPaths=**} { allow read: if true; allow write: if false; }
+    match /branding/{allPaths=**} { allow read: if true; allow write: if false; }
+    function receiptOrderAllowed(uid,orderId) {
+      let order=firestore.get(/databases/(default)/documents/orders/$(orderId)).data;
+      return order.userId == uid && order.paymentMethod == 'BANK_TRANSFER'
+        && order.status == 'PENDING' && order.paymentStatus in ['AWAITING_RECEIPT','REJECTED','PENDING_REVIEW'];
+    }
+    match /payment_receipts/{uid}/{orderId}/{fileName} {
+      // Receipt objects are immutable; the trusted callable checks exact ownership and content.
+      allow create: if request.auth != null && request.auth.uid == uid
+        && fileName.matches('[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}[.](jpg|png|webp)')
+        && request.resource.size >= 12 && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType in ['image/jpeg','image/png','image/webp']
+        && receiptOrderAllowed(uid,orderId);
+      allow update, delete: if false;
+      allow read: if request.auth != null && (request.auth.uid == uid || request.auth.token.admin == true);
+    }
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}
