@@ -332,7 +332,7 @@ class AppViewModel(application: Application): AndroidViewModel(application){
             return@launch
         }
         if (timingType == OrderTimingType.SCHEDULED && scheduledStartAt != null && scheduledStartAt <= System.currentTimeMillis()) {
-            onResult(Result.failure(IllegalStateException("That time has passed. Choose another preparation time.")))
+            onResult(Result.failure(IllegalStateException("That time has passed. Go back and reopen checkout to choose a new time.")))
             return@launch
         }
         if (timingType == OrderTimingType.SCHEDULED && !s.settings.scheduledOrdersEnabled) {
