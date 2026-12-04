@@ -607,7 +607,7 @@ private fun V10RewardsCard(state: AppUiState, onRewards: () -> Unit) {
 }
 
 @Composable
-private fun V10LatestOrderCard(order: CustomerOrder, vm: AppViewModel, onCart: () -> Unit, onTrack: () -> Unit) {
+private fun V10LatestOrderCard(order: CustomerOrder, onTrack: () -> Unit) {
     Surface(Modifier.fillMaxWidth(), color = V10Card, shape = RoundedCornerShape(24.dp), shadowElevation = 4.dp) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -624,12 +624,8 @@ private fun V10LatestOrderCard(order: CustomerOrder, vm: AppViewModel, onCart: (
             Text(order.items.take(2).joinToString(" • ") { "${it.product.name} ×${it.quantity}" }, color = V10Muted, fontSize = 9.sp, maxLines = 1)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Rs. ${order.total}", color = V10Blue, fontSize = 18.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = onTrack, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, V10Line), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)) {
-                    Text("Track", color = V10Blue, fontSize = 9.sp, fontWeight = FontWeight.Black)
-                }
-                Spacer(Modifier.width(7.dp))
-                Button(onClick = onTrack, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = V10Blue), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)) {
-                    Text("Reorder", color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Button(onClick = onTrack, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = V10Blue), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp)) {
+                    Text("View order", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -806,7 +802,7 @@ fun V8HomeScreen(
                 item {
                     V10Section("Your latest order")
                     Spacer(Modifier.height(8.dp))
-                    V10LatestOrderCard(latest, vm, onCart, { onOrder(latest.id) })
+                    V10LatestOrderCard(latest, { onOrder(latest.id) })
                 }
             }
 
