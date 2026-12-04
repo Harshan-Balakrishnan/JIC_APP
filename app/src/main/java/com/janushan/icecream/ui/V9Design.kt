@@ -911,18 +911,13 @@ private fun V10OrderTimeline(order: CustomerOrder) {
         OrderStatus.CONFIRMED to "Confirmed",
         OrderStatus.PREPARING to "Preparing",
         OrderStatus.READY to if (order.fulfilmentType == FulfilmentType.PICKUP) "Ready for pickup" else "Ready",
-        OrderStatus.OUT_FOR_DELIVERY to "On the way",
         OrderStatus.COMPLETED to "Completed"
-    )
-    val index = when (order.status) {
-        OrderStatus.PENDING -> -1
-        OrderStatus.CONFIRMED -> 0
-        OrderStatus.PREPARING -> 1
-        OrderStatus.READY -> 2
-        OrderStatus.OUT_FOR_DELIVERY -> 3
-        OrderStatus.COMPLETED -> 4
-        OrderStatus.CANCELLED -> -2
+    ).let { base ->
+        if (order.fulfilmentType == FulfilmentType.DELIVERY) {
+            base.dropLast(1) + (OrderStatus.OUT_FOR_DELIVERY to "On the way") + base.last()
+        } else base
     }
+    val index = steps.indexOfFirst { it.first == order.status }
     Column {
         steps.forEachIndexed { i, step ->
             val done = i <= index
