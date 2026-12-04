@@ -83,7 +83,12 @@ private fun persistPickedImage(context: android.content.Context, uri: Uri, prefi
     return runCatching {
         val dir = File(context.filesDir, "branding_uploads").apply { mkdirs() }
         val safePrefix = prefix.replace(Regex("[^A-Za-z0-9_-]"), "_")
-        val file = File(dir, "${safePrefix}_${System.currentTimeMillis()}.jpg")
+        val extension = when (context.contentResolver.getType(uri)?.lowercase()) {
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            else -> "jpg"
+        }
+        val file = File(dir, "${safePrefix}_${System.currentTimeMillis()}.$extension")
         context.contentResolver.openInputStream(uri)?.use { input ->
             FileOutputStream(file).use { output -> input.copyTo(output) }
         } ?: return uri.toString()
