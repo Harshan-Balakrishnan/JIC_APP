@@ -1405,17 +1405,9 @@ fun ExploreScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Menu", color = Color(0xFF111827), fontSize = 32.sp, fontWeight = FontWeight.Black)
-                        Text("Choose something cold, creamy and happy.", color = Color(0xFF6B7280), fontSize = 12.sp)
-                    }
-                    JicMascot(
-                        state.settings.mascotMenuImageUrl,
-                        R.drawable.mascot_scoop,
-                        "JANU menu mascot",
-                        Modifier.size(66.dp)
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Explore the menu", color = Color(0xFF111827), fontSize = 27.sp, fontWeight = FontWeight.Black)
+                    Text("Find your next favourite scoop.", color = Color(0xFF6B7280), fontSize = 12.sp)
                 }
             }
             item {
@@ -1427,7 +1419,7 @@ fun ExploreScreen(
                     shape = RoundedCornerShape(18.dp),
                     placeholder = { Text("Search ice cream, flavour or category…", color = Color(0xFF6B7280), fontSize = 13.sp) },
                     leadingIcon = { Icon(Icons.Default.Search, null, tint = RoyalBlue) },
-                    trailingIcon = { if (state.query.isNotBlank()) IconButton(onClick = { vm.search("") }) { Icon(Icons.Default.Close, null) } },
+                    trailingIcon = { if (state.query.isNotBlank()) IconButton(onClick = { vm.search("") }) { Icon(Icons.Default.Close, "Clear search") } },
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = White,
                         unfocusedContainerColor = White,
@@ -1468,6 +1460,10 @@ fun ExploreScreen(
                             Spacer(Modifier.height(8.dp))
                             Text("No scoops found", color = Color(0xFF111827), fontSize = 19.sp, fontWeight = FontWeight.Black)
                             Text("Try another flavour or category.", color = Color(0xFF6B7280), fontSize = 11.sp)
+                            Spacer(Modifier.height(8.dp))
+                            TextButton(onClick = { vm.search(""); selectedCategory = null }) {
+                                Text("Clear filters", color = RoyalBlue, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
@@ -1484,7 +1480,7 @@ fun ExploreScreen(
                                     state.favouriteIds.contains(product.id),
                                     { vm.toggleFavourite(product.id) },
                                     { onProduct(product.id) },
-                                    { vm.add(product) }
+                                    { if (product.flavourRequired) onProduct(product.id) else vm.add(product) }
                                 )
                             }
                         }
