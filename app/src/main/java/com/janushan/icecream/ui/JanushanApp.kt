@@ -1723,7 +1723,7 @@ fun CartScreen(
         containerColor = Color(0xFFF6F8FC),
         topBar = {
             TopAppBar(
-                title = { Column { Text("Your Cart", color = Color(0xFF111827), fontWeight = FontWeight.Black); if (state.cart.isNotEmpty()) Text("${state.cart.sumOf { it.quantity }} items", color = Color(0xFF6B7280), fontSize = 10.sp) } },
+                title = { Column { Text("Your Cart", color = Color(0xFF111827), fontWeight = FontWeight.Black); if (state.cart.isNotEmpty()) Text("${state.cart.sumOf { it.quantity }} ${if (state.cart.sumOf { it.quantity } == 1) "item" else "items"}", color = Color(0xFF6B7280), fontSize = 10.sp) } },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null, tint = Color(0xFF111827)) } },
                 actions = { if (state.cart.isNotEmpty()) TextButton(onClick = { showClear = true }) { Text("Clear", color = BrandRed, fontWeight = FontWeight.Black) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFFF6F8FC))
@@ -2185,11 +2185,11 @@ fun SuccessScreen(
                     Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF148A4A), modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("ORDER CONFIRMED", color = Color(0xFF148A4A), fontSize = 9.sp, fontWeight = FontWeight.Black)
+                        Text("ORDER PLACED", color = Color(0xFF148A4A), fontSize = 9.sp, fontWeight = FontWeight.Black)
                     }
                 }
-                Text("Your scoop is on the way.", color = Color(0xFF111827), fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
-                Text("Order $number has been received by Janushan.", color = Color(0xFF667085), fontSize = 11.sp, textAlign = TextAlign.Center)
+                Text("Your order has been placed.", color = Color(0xFF111827), fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+                Text("Order $number is awaiting confirmation. Follow its progress in My Orders.", color = Color(0xFF667085), fontSize = 11.sp, textAlign = TextAlign.Center)
                 Button(
                     onClick = onOrders,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
