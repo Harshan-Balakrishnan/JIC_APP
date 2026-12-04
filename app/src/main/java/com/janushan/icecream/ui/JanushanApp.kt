@@ -3173,7 +3173,7 @@ fun AdminScreen(
             }
 
             item {
-                val activeOrders = state.orders.count { it.status != OrderStatus.CANCELLED }
+                val activeOrders = state.orders.count { it.status != OrderStatus.CANCELLED && it.status != OrderStatus.COMPLETED }
                 val completedOrders = state.orders.count { it.status == OrderStatus.COMPLETED }
                 val salesValue = state.orders.filter { it.status != OrderStatus.CANCELLED }.sumOf { it.total }
                 Surface(color = V10AdminSurface, shape = RoundedCornerShape(24.dp)) {
