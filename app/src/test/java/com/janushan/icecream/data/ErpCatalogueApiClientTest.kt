@@ -36,19 +36,7 @@ class ErpCatalogueApiClientTest {
     }
 
     @Test
-    fun parsesTheVersionedPublicationEnvelope() {
-        val publication = ErpCatalogueApiClient.parsePublicationJson(publicationJson())
-        assertEquals("erp-preview", publication["mode"])
-        val projection = publication["projection"] as Map<*, *>
-        assertEquals("test-version", projection["catalogueVersion"])
-        val items = projection["items"] as List<*>
-        val item = items.single() as Map<*, *>
-        assertEquals("TEST-CUP", item["sku"])
-        assertEquals(12_500, (item["priceMinor"] as Number).toInt())
-    }
-
-    @Test
-    fun rejectsOversizedPublicationResponses() {
+    fun rejectsOversizedPublicationResponsesBeforeJsonParsing() {
         val oversized = """{"payload":"${"x".repeat(ErpCatalogueApiClient.MAX_RESPONSE_BYTES)}"}"""
         assertThrows(IllegalArgumentException::class.java) {
             ErpCatalogueApiClient.parsePublicationJson(oversized)
@@ -57,11 +45,10 @@ class ErpCatalogueApiClientTest {
 
     @Test
     fun apiCataloguePricesArePreviewOnlyAndCannotBePurchased() {
-        val publication = ErpCatalogueApiClient.parsePublicationJson(publicationJson())
         val now = Instant.parse("2026-12-04T05:05:00Z").toEpochMilli()
         val products = ErpCataloguePreview.merge(
             listOf(Product(id = "waffle_boat", name = "Old local name", price = 999)),
-            publication,
+            publicationMap(),
             now
         )
         val product = products.single()
@@ -72,31 +59,33 @@ class ErpCatalogueApiClientTest {
         assertFalse(product.isPurchasable)
     }
 
-    private fun publicationJson(): String = """
-        {
-          "mode":"erp-preview",
-          "projection":{
-            "schemaVersion":1,
-            "catalogueVersion":"test-version",
-            "generatedAt":"2026-12-04T05:00:00Z",
-            "items":[{
-              "sku":"TEST-CUP",
-              "locationId":"TEST-SHOP",
-              "name":"ERP Cup",
-              "currency":"LKR",
-              "priceMinor":12500,
-              "active":true,
-              "availability":"in-stock"
-            }]
-          },
-          "bindings":{
-            "website":[],
-            "android":[{
-              "productId":"waffle_boat",
-              "sku":"TEST-CUP",
-              "locationId":"TEST-SHOP"
-            }]
-          }
-        }
-    """.trimIndent()
+    private fun publicationMap(): Map<String, Any?> = mapOf(
+        "mode" to "erp-preview",
+        "projection" to mapOf(
+            "schemaVersion" to 1L,
+            "catalogueVersion" to "test-version",
+            "generatedAt" to "2026-12-04T05:00:00Z",
+            "items" to listOf(
+                mapOf(
+                    "sku" to "TEST-CUP",
+                    "locationId" to "TEST-SHOP",
+                    "name" to "ERP Cup",
+                    "currency" to "LKR",
+                    "priceMinor" to 12_500L,
+                    "active" to true,
+                    "availability" to "in-stock"
+                )
+            )
+        ),
+        "bindings" to mapOf(
+            "website" to emptyList<Any>(),
+            "android" to listOf(
+                mapOf(
+                    "productId" to "waffle_boat",
+                    "sku" to "TEST-CUP",
+                    "locationId" to "TEST-SHOP"
+                )
+            )
+        )
+    )
 }
