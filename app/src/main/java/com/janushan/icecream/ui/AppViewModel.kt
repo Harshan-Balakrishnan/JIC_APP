@@ -363,8 +363,17 @@ class AppViewModel(application: Application): AndroidViewModel(application){
             onResult(Result.failure(IllegalStateException("One or more products are pickup-only."))); return@launch
         }
         val fee = if (fulfilment == FulfilmentType.DELIVERY) s.deliveryQuote.fee else 0
-        val r = AppContainer.orders.place(s.cart, fulfilment, fee, paymentMethod, deliveryAddress, deliveryLatitude, deliveryLongitude, timingType, scheduledStartAt, promotionId)
-        if (r.isSuccess) AppContainer.cart.clear()
+        val r = try {
+            AppContainer.orders.place(s.cart, fulfilment, fee, paymentMethod, deliveryAddress, deliveryLatitude, deliveryLongitude, timingType, scheduledStartAt, promotionId)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            Result.failure(IllegalStateException("Order status could not be confirmed. Check Orders before trying again."))
+        }
+        val cartCleared = clearCartAfterOrder(r) { AppContainer.cart.clear() }
+        if (!cartCleared) {
+            _events.tryEmit("Order placed, but your cart could not be cleared. Check Orders before ordering again.")
+        }
         onResult(r)
     }
 
