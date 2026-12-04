@@ -14,22 +14,38 @@ object AppContainer {
     lateinit var analytics: BusinessAnalyticsRepository; private set
 
     fun initialize(context: Context) {
-        cart=DataStoreCartRepository(context.applicationContext)
-        if(BuildConfig.USE_FIREBASE) {
-            products=FirebaseProductRepository(context)
-            orders=FirebaseOrderRepository(context)
-            // Reward/promotion cloud readers can replace these after Firebase setup.
-            rewards=FirebaseRewardRepository()
-            promotions=FirebasePromotionRepository()
-            settings=FirebaseSettingsRepository(context)
-            analytics=FirebaseBusinessAnalyticsRepository()
+        val appContext = context.applicationContext
+        cart = DataStoreCartRepository(appContext)
+
+        val firebaseEnabled = BuildConfig.USE_FIREBASE
+        val baseOrders: OrderRepository =
+            if (firebaseEnabled) FirebaseOrderRepository() else DemoOrderRepository()
+
+        products = when {
+            BuildConfig.USE_ERP_API_PREVIEW ->
+                ErpApiProductRepository(DemoProductRepository(appContext))
+            firebaseEnabled -> FirebaseProductRepository(appContext)
+            else -> DemoProductRepository(appContext)
+        }
+
+        orders = if (BuildConfig.USE_ERP_API_PREVIEW) {
+            PreviewReadOnlyOrderRepository(baseOrders)
         } else {
-            products=DemoProductRepository(context)
-            orders=DemoOrderRepository()
-            rewards=DemoRewardRepository()
-            promotions=DemoPromotionRepository(context)
-            settings=DemoSettingsRepository(context)
-            analytics=DemoBusinessAnalyticsRepository()
+            baseOrders
+        }
+
+        if (firebaseEnabled) {
+            // Reward, promotion and settings services remain in their existing
+            // app-specific Firebase project; the ERP catalogue is fetched directly.
+            rewards = FirebaseRewardRepository()
+            promotions = FirebasePromotionRepository()
+            settings = FirebaseSettingsRepository(appContext)
+            analytics = FirebaseBusinessAnalyticsRepository()
+        } else {
+            rewards = DemoRewardRepository()
+            promotions = DemoPromotionRepository(appContext)
+            settings = DemoSettingsRepository(appContext)
+            analytics = DemoBusinessAnalyticsRepository()
         }
     }
 }
