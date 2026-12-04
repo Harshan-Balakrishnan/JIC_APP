@@ -4,6 +4,7 @@ import com.janushan.icecream.domain.analytics.calculateBusinessSnapshot
 import com.janushan.icecream.domain.model.CartItem
 import com.janushan.icecream.domain.model.CustomerOrder
 import com.janushan.icecream.domain.model.OrderStatus
+import com.janushan.icecream.domain.model.OrderTimingType
 import com.janushan.icecream.domain.model.Product
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -42,9 +43,9 @@ class BusinessAnalyticsTest {
             CustomerOrder(id = id, createdAt = java.time.Instant.parse(at).toEpochMilli(),
                 items = listOf(CartItem(product, 1)), total = total, status = status)
         val orders = listOf(
-            order("today", "2026-12-04T18:45:00Z", recentProduct, 200, OrderStatus.PENDING),
+            order("today", "2026-12-04T18:45:00Z", recentProduct, 200, OrderStatus.PENDING).copy(timingType = OrderTimingType.SCHEDULED),
             order("yesterday", "2026-12-04T18:00:00Z", recentProduct, 100, OrderStatus.COMPLETED),
-            order("old", "2026-11-27T18:00:00Z", oldProduct, 999, OrderStatus.COMPLETED),
+            order("old", "2026-11-27T18:00:00Z", oldProduct, 999, OrderStatus.COMPLETED).copy(timingType = OrderTimingType.SCHEDULED),
             order("cancelled", "2026-12-04T18:50:00Z", oldProduct, 999, OrderStatus.CANCELLED),
             order("future", "2026-12-05T18:00:00Z", oldProduct, 999, OrderStatus.PENDING)
         )
@@ -55,5 +56,6 @@ class BusinessAnalyticsTest {
         assertEquals(150, snapshot.averageOrderValue)
         assertEquals("Recent", snapshot.topProductName)
         assertEquals(1, snapshot.openOrders)
+        assertEquals(1, snapshot.scheduledOrders)
     }
 }
