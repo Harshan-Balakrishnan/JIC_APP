@@ -277,7 +277,7 @@ class DataStoreCartRepository(context: Context) : CartRepository {
                 val old = current[index]
                 val requested = old.quantity + quantity
                 val cap = if (product.stockManaged) product.stockQuantity else Int.MAX_VALUE
-                current[index] = old.copy(quantity = requested.coerceAtMost(cap.coerceAtLeast(0)))
+                current[index] = old.copy(product = product, quantity = requested.coerceAtMost(cap.coerceAtLeast(0)))
             } else {
                 val cap = if (product.stockManaged) product.stockQuantity else quantity
                 val safeQty = quantity.coerceAtMost(cap.coerceAtLeast(0))
@@ -327,6 +327,7 @@ class DataStoreCartRepository(context: Context) : CartRepository {
                 .put("imageUrl", item.product.imageUrl)
                 .put("flavour", item.product.flavour)
                 .put("category", item.product.category)
+                .put("deliveryAvailable", item.product.deliveryAvailable)
                 .put("stockManaged", item.product.stockManaged)
                 .put("stockQuantity", item.product.stockQuantity)
                 .put("lowStockThreshold", item.product.lowStockThreshold)
@@ -357,6 +358,7 @@ class DataStoreCartRepository(context: Context) : CartRepository {
                                 imageUrl = o.optString("imageUrl"),
                                 flavour = o.optString("flavour"),
                                 category = o.optString("category"),
+                                deliveryAvailable = o.optBoolean("deliveryAvailable", false),
                                 stockManaged = o.optBoolean("stockManaged", false),
                                 stockQuantity = o.optInt("stockQuantity", 0),
                                 lowStockThreshold = o.optInt("lowStockThreshold", 5)
