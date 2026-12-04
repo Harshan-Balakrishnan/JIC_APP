@@ -7,7 +7,7 @@ import java.time.Instant
 object ErpCataloguePreview {
     private fun integer(v: Any?): Long? = when(v) { is Long -> v; is Int -> v.toLong(); else -> null }
     private fun key(sku: String, location: String) = Pair(sku, location)
-    fun merge(editorial: List<Product>, publication: Map<String, Any>?, now: Long): List<Product> = runCatching {
+    fun merge(editorial: List<Product>, publication: Map<String, Any?>?, now: Long): List<Product> = runCatching {
         require(publication != null && publication.keys == setOf("mode","projection","bindings"))
         require(publication["mode"] == "erp-preview")
         val projection = publication["projection"] as? Map<*,*> ?: error("Invalid projection")
