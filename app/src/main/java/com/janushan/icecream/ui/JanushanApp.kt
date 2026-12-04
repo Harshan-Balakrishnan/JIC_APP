@@ -3132,6 +3132,7 @@ fun AdminScreen(
                     snapshot = snapshot,
                     acceptingOrders = state.settings.acceptingOrders,
                     rangeLabel = if (BuildConfig.USE_FIREBASE && state.businessSnapshot != null) "30-day" else "7-day",
+                    analyticsSourceLabel = if (BuildConfig.USE_FIREBASE && state.businessSnapshot != null) "Server report; stock counts from device" else if (BuildConfig.USE_FIREBASE) "Local estimate; server report unavailable" else "Demo data",
                     loading = state.businessAnalyticsLoading,
                     onRefresh = vm::refreshBusinessAnalytics,
                     onAddProduct = {
