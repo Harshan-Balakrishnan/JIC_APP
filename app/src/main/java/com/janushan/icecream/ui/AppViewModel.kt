@@ -76,7 +76,7 @@ class AppViewModel(application: Application): AndroidViewModel(application){
         viewModelScope.launch {
             AppContainer.products.observeProducts()
                 .catch {
-                    if (BuildConfig.USE_ERP_PREVIEW) _state.update { it.copy(products = emptyList()) }
+                    if (BuildConfig.USE_ERP_PREVIEW || BuildConfig.USE_ERP_API_PREVIEW) _state.update { it.copy(products = emptyList()) }
                     _events.tryEmit("Unable to refresh products right now.")
                 }
                 .collect { p -> _state.update { it.copy(products = p.filterNot(Product::archived)) } }
@@ -315,6 +315,10 @@ class AppViewModel(application: Application): AndroidViewModel(application){
     }
     fun place(fulfilment: FulfilmentType, paymentMethod: PaymentMethod, deliveryAddress: String = "", deliveryLatitude: Double? = null, deliveryLongitude: Double? = null, timingType: OrderTimingType = OrderTimingType.ASAP, scheduledStartAt: Long? = null, promotionId: String? = null, onResult: (Result<CustomerOrder>) -> Unit) = viewModelScope.launch {
         val s = _state.value
+        if (!s.isOnline) {
+            onResult(Result.failure(IllegalStateException("Reconnect to place your order. Your cart is still saved.")))
+            return@launch
+        }
         if (!s.settings.acceptingOrders) {
             onResult(Result.failure(IllegalStateException(s.settings.temporaryClosureMessage)))
             return@launch
