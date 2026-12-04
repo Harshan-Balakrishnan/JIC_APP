@@ -177,44 +177,32 @@ fun JanushanApp(startRoute: String? = null, vm: AppViewModel = viewModel()) {
                         shape = RoundedCornerShape(24.dp),
                         shadowElevation = 16.dp
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
+                        NavigationBar(
+                            containerColor = White,
+                            tonalElevation = 0.dp
                         ) {
-                            tabs.forEach { t ->
-                                val selected = current == t.route
-                                val itemColor = if (selected) RoyalBlue else MidnightNavy.copy(alpha = .56f)
-                                BadgedBox(
-                                    modifier = Modifier.weight(1f),
-                                    badge = {
-                                        val count = state.cart.sumOf { it.quantity }
-                                        if (t.route == "home" && count > 0) Badge { Text(count.toString()) }
-                                    }
-                                ) {
-                                    Surface(
-                                        modifier = Modifier
-                                            .padding(horizontal = 3.dp)
-                                            .clickable {
-                                                nav.navigate(t.route) {
-                                                    launchSingleTop = true
-                                                    popUpTo("home") { saveState = true }
-                                                    restoreState = true
-                                                }
-                                            },
-                                        color = if (selected) MilkSoft else Color.Transparent,
-                                        shape = RoundedCornerShape(19.dp)
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                                        ) {
-                                            Icon(t.icon, contentDescription = t.label, tint = itemColor, modifier = Modifier.size(19.dp))
-                                            Text(t.label, color = itemColor, fontSize = 7.5.sp, fontWeight = if (selected) FontWeight.Black else FontWeight.Bold, maxLines = 1)
+                            tabs.forEach { tab ->
+                                val selected = current == tab.route
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = {
+                                        nav.navigate(tab.route) {
+                                            launchSingleTop = true
+                                            popUpTo("home") { saveState = true }
+                                            restoreState = true
                                         }
-                                    }
-                                }
+                                    },
+                                    icon = { Icon(tab.icon, contentDescription = null) },
+                                    label = { Text(tab.label, maxLines = 1) },
+                                    alwaysShowLabel = true,
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = RoyalBlue,
+                                        selectedTextColor = RoyalBlue,
+                                        indicatorColor = MilkSoft,
+                                        unselectedIconColor = MidnightNavy.copy(alpha = .72f),
+                                        unselectedTextColor = MidnightNavy.copy(alpha = .72f)
+                                    )
+                                )
                             }
                         }
                     }
