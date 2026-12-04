@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -12,7 +14,7 @@ val erpApiBaseUrl = (project.findProperty("ERP_API_BASE_URL") as String?)?.trim(
 if (useErpPreview && !useFirebase) throw GradleException("Legacy Firestore ERP preview requires a staging Firebase configuration.")
 if (useErpPreview && useErpApiPreview) throw GradleException("Choose either the legacy Firestore preview or the direct ERP API preview, not both.")
 if (useErpApiPreview) {
-    val uri = runCatching { java.net.URI(erpApiBaseUrl) }.getOrNull()
+    val uri = runCatching { URI(erpApiBaseUrl) }.getOrNull()
     if (uri == null || !uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank() ||
         uri.userInfo != null || uri.rawQuery != null || uri.rawFragment != null ||
         (!uri.rawPath.isNullOrEmpty() && uri.rawPath != "/")) {
