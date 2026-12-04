@@ -1629,6 +1629,7 @@ fun ProductDetailsScreen(
     var qty by remember(product.id, maxQty) { mutableIntStateOf(if (maxQty > 0) 1 else 0) }
     var flavour by remember(product.id) { mutableStateOf(product.flavourOptions.firstOrNull() ?: product.flavour) }
     val flavourReady = !product.flavourRequired || (product.flavourOptions.isNotEmpty() && flavour in product.flavourOptions)
+    val favouriteScale by animateFloatAsState(if (fav) 1.12f else 1f, label = "product favourite")
 
     Scaffold(
         containerColor = Color(0xFFF6F8FC),
@@ -1640,28 +1641,37 @@ fun ProductDetailsScreen(
             )
         },
         bottomBar = {
-            Surface(color = White, shadowElevation = 14.dp) {
-                Row(Modifier.navigationBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { if (qty > 1) qty-- }, enabled = qty > 1) { Icon(Icons.Default.Remove, "Decrease quantity", tint = RoyalBlue) }
-                        Text(qty.toString(), color = Color(0xFF111827), fontSize = 16.sp, fontWeight = FontWeight.Black)
-                        IconButton(onClick = { if (qty < maxQty) qty++ }, enabled = qty < maxQty) { Icon(Icons.Default.Add, "Increase quantity", tint = RoyalBlue) }
+            Surface(color = White, shadowElevation = 4.dp) {
+                Row(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = Color(0xFFF3F6FC), shape = RoundedCornerShape(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val quantityColors = IconButtonDefaults.iconButtonColors(contentColor = RoyalBlue, disabledContentColor = Color(0xFF9AA6BA))
+                            IconButton(onClick = { if (qty > 1) qty-- }, enabled = qty > 1, colors = quantityColors) { Icon(Icons.Default.Remove, "Decrease quantity") }
+                            Text(qty.toString(), color = Color(0xFF111827), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            IconButton(onClick = { if (qty < maxQty) qty++ }, enabled = qty < maxQty && product.isPurchasable, colors = quantityColors) { Icon(Icons.Default.Add, "Increase quantity") }
+                        }
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(10.dp))
                     Button(
                         onClick = { vm.add(product.copy(flavour = flavour), qty) },
                         enabled = product.isPurchasable && qty > 0 && flavourReady,
                         modifier = Modifier.weight(1f).height(50.dp),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue, disabledContainerColor = Color(0xFFDCE5F5))
-                    ) { Text("Add • Rs. ${product.price * qty}", fontWeight = FontWeight.Black) }
+                    ) {
+                        Text(
+                            if (!product.isPurchasable) "Unavailable" else if (!flavourReady) "Flavour unavailable" else "Add • Rs. ${product.price * qty}",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
     ) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 22.dp)) {
             item {
-                Box(Modifier.fillMaxWidth().height(310.dp).clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))) {
+                Box(Modifier.fillMaxWidth().height(265.dp).clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))) {
                     ProductImage(display, Modifier.fillMaxSize())
                     Surface(Modifier.align(Alignment.TopStart).padding(14.dp), color = White.copy(alpha = .92f), shape = RoundedCornerShape(50.dp)) {
                         Text(if (product.featured) "SIGNATURE" else if (product.popular) "POPULAR" else "JANUSHAN", color = RoyalBlue, fontSize = 8.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
@@ -1669,20 +1679,20 @@ fun ProductDetailsScreen(
                 }
             }
             item {
-                Surface(color = White, shape = RoundedCornerShape(26.dp), shadowElevation = 3.dp, modifier = Modifier.padding(horizontal = 16.dp)) {
-                    Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Surface(color = White, shape = RoundedCornerShape(22.dp), shadowElevation = 1.dp, modifier = Modifier.padding(horizontal = 16.dp)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(display.name, color = Color(0xFF111827), fontSize = 26.sp, fontWeight = FontWeight.Black)
                                 Text(listOf(display.flavour, display.category).filter { it.isNotBlank() }.joinToString(" • "), color = Color(0xFF6B7280), fontSize = 10.sp)
                             }
                             IconButton(onClick = { vm.toggleFavourite(product.id) }) {
-                                Icon(if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, if (fav) "Remove from favourites" else "Add to favourites", tint = if (fav) BrandRed else RoyalBlue)
+                                Icon(if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, if (fav) "Remove from favourites" else "Add to favourites", tint = if (fav) BrandRed else RoyalBlue, modifier = Modifier.scale(favouriteScale))
                             }
                         }
                         Text("Rs. ${display.price}", color = RoyalBlue, fontSize = 24.sp, fontWeight = FontWeight.Black)
                         Surface(color = if (product.isPurchasable) Color(0xFFE7F7ED) else Color(0xFFFFE8EA), shape = RoundedCornerShape(50.dp)) {
-                            Text(if (product.previewOnly) "ERP preview • confirm with JIC" else if (product.isPurchasable) "Available now" else if (product.stockManaged && product.stockQuantity <= 0) "Sold out" else "Currently unavailable", color = if (product.isPurchasable) Color(0xFF168A4C) else BrandRed, fontSize = 8.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                            Text(if (product.previewOnly) "ERP preview • confirm with JIC" else if (product.isPurchasable) "Available" else if (product.stockManaged && product.stockQuantity <= 0) "Sold out" else "Currently unavailable", color = if (product.isPurchasable) Color(0xFF168A4C) else BrandRed, fontSize = 8.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
                         }
                         Text(display.description.ifBlank { "A Janushan favourite made for a sweet moment." }, color = Color(0xFF4B5563), fontSize = 11.sp, lineHeight = 17.sp)
                         if (product.flavourRequired && product.flavourOptions.isEmpty()) {
