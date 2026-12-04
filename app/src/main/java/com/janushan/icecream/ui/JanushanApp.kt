@@ -12,6 +12,7 @@ import java.util.Calendar
 import com.janushan.icecream.core.location.LocationHelper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -1798,9 +1799,9 @@ fun CheckoutScreen(
     val checkoutMuted = Color(0xFFE2E8F5)
     val checkoutBody = Color(0xFF18233A)
     val checkoutChipColors = FilterChipDefaults.filterChipColors(
-        selectedContainerColor = Gold,
-        selectedLabelColor = Ink,
-        selectedLeadingIconColor = Ink,
+        selectedContainerColor = Color(0xFFE9EFFF),
+        selectedLabelColor = RoyalBlue,
+        selectedLeadingIconColor = RoyalBlue,
         containerColor = White,
         labelColor = checkoutBody,
         iconColor = RoyalBlue,
@@ -1813,6 +1814,8 @@ fun CheckoutScreen(
     var fulfilment by remember(deliveryAllowed, state.settings.pickupEnabled) {
         mutableStateOf(if (state.settings.pickupEnabled) FulfilmentType.PICKUP else FulfilmentType.DELIVERY)
     }
+    val pickupIconScale by animateFloatAsState(if (fulfilment == FulfilmentType.PICKUP) 1.08f else 1f, label = "pickup selection")
+    val deliveryIconScale by animateFloatAsState(if (fulfilment == FulfilmentType.DELIVERY) 1.08f else 1f, label = "delivery selection")
     // Only configured methods compatible with the selected fulfilment are shown.
     val paymentOptions = availablePaymentMethods(state.settings, fulfilment)
     var paymentMethod by remember(paymentOptions, fulfilment) { mutableStateOf(
@@ -1958,14 +1961,10 @@ fun CheckoutScreen(
 
             if (createdOrder == null) {
                 item {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 88.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Checkout", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Black)
-                            Text("Review your details before placing your order.", color = TextSecondary, fontSize = 11.sp)
-                        }
-                        JicMascot(state.settings.mascotCheckoutImageUrl, R.drawable.mascot_thumbs, "JANU checkout mascot", Modifier.size(92.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("How would you like your order?", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                        Text("Choose pickup or delivery, then review your details.", color = TextSecondary, fontSize = 13.sp)
                     }
-                    Text("How would you like your order?", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Black)
                 }
             if (deliveryBlockedByProduct) item {
                 Surface(color = MilkSoft, shape = RoundedCornerShape(18.dp)) {
@@ -1976,12 +1975,12 @@ fun CheckoutScreen(
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    if (state.settings.pickupEnabled) FilterChip(selected = fulfilment == FulfilmentType.PICKUP, onClick = { fulfilment = FulfilmentType.PICKUP }, label = { Text("Store Pickup") }, leadingIcon = { Icon(Icons.Default.Storefront, null) }, colors = checkoutChipColors)
-                    if (deliveryAllowed) FilterChip(selected = fulfilment == FulfilmentType.DELIVERY, onClick = { fulfilment = FulfilmentType.DELIVERY }, label = { Text("Delivery") }, leadingIcon = { Icon(Icons.Default.LocalShipping, null) }, colors = checkoutChipColors)
+                    if (state.settings.pickupEnabled) FilterChip(selected = fulfilment == FulfilmentType.PICKUP, onClick = { fulfilment = FulfilmentType.PICKUP }, label = { Text("Store Pickup") }, leadingIcon = { Icon(Icons.Default.Storefront, null, modifier = Modifier.scale(pickupIconScale)) }, colors = checkoutChipColors)
+                    if (deliveryAllowed) FilterChip(selected = fulfilment == FulfilmentType.DELIVERY, onClick = { fulfilment = FulfilmentType.DELIVERY }, label = { Text("Delivery") }, leadingIcon = { Icon(Icons.Default.LocalShipping, null, modifier = Modifier.scale(deliveryIconScale)) }, colors = checkoutChipColors)
                 }
             }
             item {
-                Surface(color = White, shape = RoundedCornerShape(22.dp)) {
+                Surface(color = White, shape = RoundedCornerShape(22.dp), modifier = Modifier.animateContentSize()) {
                     Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
