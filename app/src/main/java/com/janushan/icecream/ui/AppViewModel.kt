@@ -304,11 +304,27 @@ class AppViewModel(application: Application): AndroidViewModel(application){
             _events.tryEmit(settings.temporaryClosureMessage)
             return@launch
         }
-        AppContainer.cart.add(product,qty)
-        _events.tryEmit("${product.name} added to your cart")
+        try {
+            AppContainer.cart.add(product,qty)
+            _events.tryEmit("${product.name} added to your cart")
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (invalid: IllegalArgumentException) {
+            _events.tryEmit(invalid.message ?: "Unable to add this item.")
+        } catch (_: Exception) {
+            _events.tryEmit("Unable to save your cart. Please try again.")
+        }
     }
     fun change(id:String,delta:Int)=viewModelScope.launch{
-        runCatching { AppContainer.cart.change(id,delta) }.onFailure { _events.tryEmit("Unable to update your cart.") }
+        try {
+            AppContainer.cart.change(id,delta)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (invalid: IllegalArgumentException) {
+            _events.tryEmit(invalid.message ?: "Unable to update your cart.")
+        } catch (_: Exception) {
+            _events.tryEmit("Unable to update your cart.")
+        }
     }
     fun remove(id:String)=viewModelScope.launch{
         runCatching { AppContainer.cart.remove(id) }.onFailure { _events.tryEmit("Unable to remove that item.") }
