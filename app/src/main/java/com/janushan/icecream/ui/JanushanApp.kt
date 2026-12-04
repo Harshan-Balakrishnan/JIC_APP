@@ -1811,17 +1811,11 @@ fun CheckoutScreen(
     val scope = rememberCoroutineScope()
     val deliveryBlockedByProduct = state.cart.any { !it.product.deliveryAvailable }
     val deliveryAllowed = state.settings.deliveryEnabled && !deliveryBlockedByProduct
-    // Only gateways actually wired to a provider are offered as selectable methods.
-    // Card/online flags remain in admin settings for future integration, but exposing
-    // dead buttons in checkout is confusing and leads to failed orders.
-    val paymentOptions = buildList {
-        if (state.settings.cashOnPickup && state.settings.pickupEnabled) add(PaymentMethod.CASH_ON_PICKUP)
-        if (state.settings.cashOnDelivery && state.settings.deliveryEnabled) add(PaymentMethod.CASH_ON_DELIVERY)
-        if (state.settings.bankTransfer) add(PaymentMethod.BANK_TRANSFER)
-    }
     var fulfilment by remember(deliveryAllowed, state.settings.pickupEnabled) {
         mutableStateOf(if (deliveryAllowed) FulfilmentType.DELIVERY else FulfilmentType.PICKUP)
     }
+    // Only configured methods compatible with the selected fulfilment are shown.
+    val paymentOptions = availablePaymentMethods(state.settings, fulfilment)
     var paymentMethod by remember(paymentOptions, fulfilment) { mutableStateOf(
         if (fulfilment == FulfilmentType.DELIVERY && paymentOptions.contains(PaymentMethod.CASH_ON_DELIVERY)) PaymentMethod.CASH_ON_DELIVERY
         else paymentOptions.firstOrNull() ?: PaymentMethod.CASH_ON_PICKUP
@@ -1889,7 +1883,7 @@ fun CheckoutScreen(
         FulfilmentType.PICKUP -> state.settings.pickupEnabled
         FulfilmentType.DELIVERY -> deliveryAllowed && state.deliveryQuote.available
     }
-    val canPlace = !BuildConfig.USE_ERP_PREVIEW && state.cart.isNotEmpty() &&
+    val canPlace = !BuildConfig.USE_ERP_PREVIEW && !BuildConfig.USE_ERP_API_PREVIEW && state.cart.isNotEmpty() &&
         paymentOptions.isNotEmpty() &&
         fulfilmentAvailable &&
         !(state.settings.minimumOrder > 0 && subtotal < state.settings.minimumOrder) &&
@@ -1903,7 +1897,7 @@ fun CheckoutScreen(
         bottomBar = {
             if (createdOrder == null) Surface(color = Navy, contentColor = White) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if(BuildConfig.USE_ERP_PREVIEW) Text("ERP catalogue preview is read-only. Contact Janushan to confirm stock and your order.", color = Gold, fontWeight = FontWeight.Bold)
+                    if(BuildConfig.USE_ERP_PREVIEW || BuildConfig.USE_ERP_API_PREVIEW) Text("ERP catalogue preview is read-only. Contact Janushan to confirm stock and your order.", color = Gold, fontWeight = FontWeight.Bold)
                     Row { Text("Total", Modifier.weight(1f)); Text("Rs. $total", fontSize = 22.sp, fontWeight = FontWeight.Black) }
                     JanushanPrimaryButton(
                         if (loading) "Securing your order…" else "Place Order • Rs. $total",
@@ -2038,8 +2032,8 @@ fun CheckoutScreen(
                         Text("Smart Delivery", color = RoyalBlue, fontWeight = FontWeight.Black, fontSize = 11.sp)
                         Text("Your fee is calculated from the store to your current location.", fontWeight = FontWeight.Bold)
                         OutlinedButton(onClick = { permissionLauncher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = RoyalBlue)) { Icon(Icons.Default.MyLocation, null); Spacer(Modifier.width(8.dp)); Text("Use My Current Location") }
-                        if (deliveryAddress.isNotBlank()) Text(deliveryAddress, color = checkoutMuted, fontSize = 12.sp)
-                        if (locationMessage.isNotBlank()) Text(locationMessage, color = checkoutMuted, fontSize = 11.sp)
+                        if (deliveryAddress.isNotBlank()) Text(deliveryAddress, color = checkoutBody.copy(alpha = .75f), fontSize = 12.sp)
+                        if (locationMessage.isNotBlank()) Text(locationMessage, color = checkoutBody.copy(alpha = .75f), fontSize = 11.sp)
                         if (state.deliveryQuote.available) Text("${state.deliveryQuote.message} • Rs. ${state.deliveryQuote.fee}", color = Gold, fontWeight = FontWeight.Bold)
                         else if (deliveryLocation != null) Text(state.deliveryQuote.message, color = BrandRed, fontSize = 12.sp)
                     }
@@ -2083,6 +2077,7 @@ fun CheckoutScreen(
                 Surface(color = White, shape = RoundedCornerShape(22.dp)) {
                     Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Payment", color = RoyalBlue, fontWeight = FontWeight.Black, fontSize = 11.sp)
+                        if (paymentOptions.isEmpty()) Text("No payment method is available for this option. Please contact the shop.", color = BrandRed)
                         paymentOptions.forEach { method ->
                             FilterChip(
                                 selected = paymentMethod == method,
@@ -2101,10 +2096,10 @@ fun CheckoutScreen(
                         }
                         if (paymentMethod == PaymentMethod.BANK_TRANSFER) {
                             Text("Transfer to: ${state.settings.bankName.ifBlank { "Bank account configured by Janushan" }}", fontWeight = FontWeight.Bold)
-                            if (state.settings.bankAccountName.isNotBlank()) Text("Account name: ${state.settings.bankAccountName}", color = checkoutMuted)
-                            if (state.settings.bankAccountNumber.isNotBlank()) Text("Account: ${state.settings.bankAccountNumber}", color = checkoutMuted)
-                            if (state.settings.bankBranch.isNotBlank()) Text("Branch: ${state.settings.bankBranch}", color = checkoutMuted)
-                            if (state.settings.bankInstructions.isNotBlank()) Text(state.settings.bankInstructions, color = checkoutMuted, fontSize = 12.sp)
+                            if (state.settings.bankAccountName.isNotBlank()) Text("Account name: ${state.settings.bankAccountName}", color = checkoutBody.copy(alpha = .75f))
+                            if (state.settings.bankAccountNumber.isNotBlank()) Text("Account: ${state.settings.bankAccountNumber}", color = checkoutBody.copy(alpha = .75f))
+                            if (state.settings.bankBranch.isNotBlank()) Text("Branch: ${state.settings.bankBranch}", color = checkoutBody.copy(alpha = .75f))
+                            if (state.settings.bankInstructions.isNotBlank()) Text(state.settings.bankInstructions, color = checkoutBody.copy(alpha = .75f), fontSize = 12.sp)
                         }
                     }
                 }
@@ -2133,7 +2128,7 @@ fun CheckoutScreen(
                         HorizontalDivider(Modifier.padding(vertical = 6.dp))
                         Row { Text("Subtotal", Modifier.weight(1f), color = checkoutBody); Text("Rs. $subtotal", color = checkoutBody) }
                         if (promotionDiscount > 0) Row { Text("${promotion?.title ?: "Offer"}", Modifier.weight(1f), color = Gold, maxLines = 1); Text("- Rs. $promotionDiscount", color = Gold, fontWeight = FontWeight.Bold) }
-                        if (deliveryFee > 0) Row { Text("Delivery", Modifier.weight(1f), color = checkoutMuted); Text("Rs. $deliveryFee", color = checkoutMuted) }
+                        if (deliveryFee > 0) Row { Text("Delivery", Modifier.weight(1f), color = checkoutBody.copy(alpha = .75f)); Text("Rs. $deliveryFee", color = checkoutBody.copy(alpha = .75f)) }
                         Row { Text("Total", Modifier.weight(1f), fontWeight = FontWeight.Bold, color = checkoutBody); Text("Rs. $total", fontWeight = FontWeight.Black, color = RoyalBlue) }
                     }
                 }
