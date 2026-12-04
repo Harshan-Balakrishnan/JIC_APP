@@ -7,7 +7,19 @@ plugins {
 // ship the demo repositories (which intentionally include a demo admin path).
 val useFirebase = (project.findProperty("USE_FIREBASE") as String?)?.toBoolean() ?: false
 val useErpPreview = (project.findProperty("USE_ERP_PREVIEW") as String?)?.toBoolean() ?: false
-if (useErpPreview && !useFirebase) throw GradleException("ERP preview requires a staging Firebase configuration.")
+val useErpApiPreview = (project.findProperty("USE_ERP_API_PREVIEW") as String?)?.toBoolean() ?: false
+val erpApiBaseUrl = (project.findProperty("ERP_API_BASE_URL") as String?)?.trim().orEmpty()
+if (useErpPreview && !useFirebase) throw GradleException("Legacy Firestore ERP preview requires a staging Firebase configuration.")
+if (useErpPreview && useErpApiPreview) throw GradleException("Choose either the legacy Firestore preview or the direct ERP API preview, not both.")
+if (useErpApiPreview) {
+    val uri = runCatching { java.net.URI(erpApiBaseUrl) }.getOrNull()
+    if (uri == null || !uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank() ||
+        uri.userInfo != null || uri.rawQuery != null || uri.rawFragment != null ||
+        (!uri.rawPath.isNullOrEmpty() && uri.rawPath != "/")) {
+        throw GradleException("USE_ERP_API_PREVIEW=true requires ERP_API_BASE_URL to be an HTTPS origin without credentials, path, query or fragment.")
+    }
+}
+val escapedErpApiBaseUrl = erpApiBaseUrl.replace("\\", "\\\\").replace("\"", "\\\"")
 val googleServicesFile = file("google-services.json")
 if (useFirebase) {
     if (!googleServicesFile.isFile) {
@@ -19,7 +31,7 @@ if (useFirebase) {
 tasks.configureEach {
     if (name == "preReleaseBuild") {
         doFirst {
-            if (useErpPreview) throw GradleException("ERP preview is restricted to debug/staging builds.")
+            if (useErpPreview || useErpApiPreview) throw GradleException("ERP catalogue preview is restricted to debug/staging builds.")
             if (!useFirebase) {
                 throw GradleException("Release builds are blocked while USE_FIREBASE=false because demo repositories and demo admin access are not suitable for a real business. Configure Firebase and build with -PUSE_FIREBASE=true.")
             }
@@ -43,6 +55,8 @@ android {
 
         buildConfigField("boolean", "USE_FIREBASE", useFirebase.toString())
         buildConfigField("boolean", "USE_ERP_PREVIEW", useErpPreview.toString())
+        buildConfigField("boolean", "USE_ERP_API_PREVIEW", useErpApiPreview.toString())
+        buildConfigField("String", "ERP_API_BASE_URL", "\"$escapedErpApiBaseUrl\"")
     }
 
     buildTypes {
