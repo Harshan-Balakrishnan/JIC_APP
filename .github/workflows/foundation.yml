@@ -26,6 +26,7 @@ jobs:
           java-version: "17"
       - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.5.0"
       - run: sdkmanager "platforms;android-37"
-      - run: chmod +x ./gradlew
-      - run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug -PUSE_FIREBASE=false -PUSE_ERP_PREVIEW=false -PUSE_ERP_API_PREVIEW=false
+      - run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PUSE_FIREBASE=false -PUSE_ERP_PREVIEW=false -PUSE_ERP_API_PREVIEW=false
