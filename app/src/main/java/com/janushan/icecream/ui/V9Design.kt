@@ -1141,17 +1141,29 @@ fun V8ProfileScreen(state: AppUiState, vm: AppViewModel, onFavourites: () -> Uni
             title = { Text("Choose language", color = V10Ink, fontWeight = FontWeight.Black) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Some content may still appear in English.", color = V10Muted, fontSize = 13.sp)
                     listOf("en" to "English", "ta" to "தமிழ்", "si" to "සිංහල").forEach { (code, label) ->
-                        OutlinedButton(
+                        FilterChip(
+                            selected = state.language == code,
                             onClick = { vm.setLanguage(code); showLanguage = false },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(13.dp),
-                            border = BorderStroke(1.dp, if (state.language == code) V10Blue else V10Line)
-                        ) { Text(if (state.language == code) "✓ $label" else label, color = V10Ink, fontWeight = FontWeight.Black) }
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            label = { Text(label, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+                            leadingIcon = {
+                                if (state.language == code) Icon(Icons.Default.Check, contentDescription = null)
+                                else Icon(Icons.Default.Language, contentDescription = null)
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFFEAF1FF),
+                                selectedLabelColor = V10Blue,
+                                selectedLeadingIconColor = V10Blue,
+                                containerColor = Color.White,
+                                labelColor = V10Ink
+                            )
+                        )
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showLanguage = false }) { Text("Done", color = V10Blue, fontWeight = FontWeight.Black) } }
+            confirmButton = { TextButton(onClick = { showLanguage = false }) { Text("Close", color = V10Blue, fontWeight = FontWeight.Bold) } }
         )
     }
 
