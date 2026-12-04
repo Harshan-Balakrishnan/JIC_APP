@@ -26,11 +26,12 @@ data class Product(
     val flavourOptions: List<String> = emptyList(),
     val stockManaged: Boolean = false,
     val stockQuantity: Int = 0,
-    val lowStockThreshold: Int = 5
+    val lowStockThreshold: Int = 5,
+    val previewOnly: Boolean = false
 )
 
 val Product.isPurchasable: Boolean
-    get() = available && !archived && (!stockManaged || stockQuantity > 0)
+    get() = !previewOnly && available && !archived && (!stockManaged || stockQuantity > 0)
 
 fun Product.localized(language: String): Product = when (language.lowercase()) {
     "ta" -> copy(name = nameTa.ifBlank { name }, description = descriptionTa.ifBlank { description }, flavour = flavourTa.ifBlank { flavour }, category = categoryTa.ifBlank { category })
@@ -124,7 +125,9 @@ data class CustomerOrder(
     val deliveryAddress: String = "",
     val deliveryLatitude: Double? = null,
     val deliveryLongitude: Double? = null,
-    val receiptUrl: String = ""
+    val receiptUrl: String = "", // legacy only; new receipts use authenticated storage paths
+    val receiptPath: String = "",
+    val paymentReviewReason: String = ""
 )
 
 data class DeliveryQuote(val available: Boolean = false, val fee: Int = 0, val distanceKm: Double = 0.0, val message: String = "")

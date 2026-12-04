@@ -75,7 +75,10 @@ class AppViewModel(application: Application): AndroidViewModel(application){
         }
         viewModelScope.launch {
             AppContainer.products.observeProducts()
-                .catch { _events.tryEmit("Unable to refresh products right now.") }
+                .catch {
+                    if (BuildConfig.USE_ERP_PREVIEW) _state.update { it.copy(products = emptyList()) }
+                    _events.tryEmit("Unable to refresh products right now.")
+                }
                 .collect { p -> _state.update { it.copy(products = p.filterNot(Product::archived)) } }
         }
         viewModelScope.launch {
@@ -480,8 +483,8 @@ class AppViewModel(application: Application): AndroidViewModel(application){
         onResult(safeRepositoryResult { AppContainer.orders.submitBankReceipt(orderId, receiptUri, ocrText) })
     }
 
-    fun reviewPayment(orderId: String, status: PaymentStatus, onResult: (Result<Unit>) -> Unit = {}) = viewModelScope.launch {
-        onResult(safeRepositoryResult { AppContainer.orders.reviewPayment(orderId, status) })
+    fun reviewPayment(orderId: String, status: PaymentStatus, bankReference: String, receivedAmountMinor: Long?, reason: String, onResult: (Result<Unit>) -> Unit = {}) = viewModelScope.launch {
+        onResult(safeRepositoryResult { AppContainer.orders.reviewPayment(orderId, status, bankReference, receivedAmountMinor, reason) })
     }
 
     override fun onCleared() {

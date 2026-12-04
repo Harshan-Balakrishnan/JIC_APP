@@ -1,0 +1,14 @@
+"use strict";
+const {test}=require("node:test");const assert=require("node:assert/strict");
+const {validRequestId,fingerprintCheckout,matchingFingerprint}=require("./checkout-idempotency.cjs");
+const {validateBusinessSettings}=require("./business-settings.cjs");
+const request={items:[{productId:"test-cup",quantity:2,flavour:"vanilla"},{productId:"test-cone",quantity:1,flavour:"mango"}],fulfilmentType:"PICKUP",paymentMethod:"CASH_ON_PICKUP"};
+test("request IDs are bounded",()=>{assert.equal(validRequestId("12345678-1234-1234-1234-123456789abc"),true);for(const v of ["","short","a".repeat(129)])assert.equal(validRequestId(v),false)});
+test("same intent and reordered lines share fingerprint; claimed fee ignored",()=>{const other={...request,items:[...request.items].reverse(),deliveryFee:999};assert.equal(fingerprintCheckout(request),fingerprintCheckout(other))});
+test("changed quantity has a different fingerprint",()=>assert.notEqual(fingerprintCheckout(request),fingerprintCheckout({...request,items:[{...request.items[0],quantity:3},request.items[1]]})));
+test("replay mismatch is rejected, legacy record remains readable",()=>{const f=fingerprintCheckout(request);assert.equal(matchingFingerprint({fingerprint:f},f),true);assert.equal(matchingFingerprint({fingerprint:"other"},f),false);assert.equal(matchingFingerprint({},f),true)});
+const strings=["brandName","tagline","heroTitle","heroSubtitle","heroTitleTa","heroTitleSi","heroSubtitleTa","heroSubtitleSi","storePhone","storeAddress","bankName","bankAccountName","bankAccountNumber","bankBranch","bankInstructions","announcementTitle","announcement","announcementTa","announcementSi","temporaryClosureMessage","bannerImageUrl","logoImageUrl","mascotHomeImageUrl","mascotOffersImageUrl","mascotMenuImageUrl","mascotCheckoutImageUrl","mascotSuccessImageUrl","mascotProfileImageUrl","mascotAdminImageUrl"];
+const bools=["deliveryEnabled","pickupEnabled","cashOnDelivery","cashOnPickup","bankTransfer","cardPayment","onlinePayment","announcementEnabled","acceptingOrders","scheduledOrdersEnabled"];
+const valid={...Object.fromEntries(strings.map(k=>[k,""])),...Object.fromEntries(bools.map(k=>[k,false])),deliveryFee:0,deliveryBaseFee:0,deliveryPerKm:0,deliveryFreeAbove:0,minimumOrder:0,deliveryMaxKm:1,storeLatitude:0,storeLongitude:0,scheduleLeadMinutes:45,scheduleHorizonDays:7,maxScheduledOrdersPerSlot:8,bannerImageUrls:[],defaultLanguage:"en"};
+test("business settings accept complete validated fixture",()=>assert.deepEqual(validateBusinessSettings(valid),valid));
+test("business settings reject negative fees, malformed coordinates and missing bank account",()=>{for(const patch of [{deliveryFee:-1},{storeLatitude:91},{bankTransfer:true},{scheduleLeadMinutes:0},{unknownField:true}])assert.throws(()=>validateBusinessSettings({...valid,...patch}));});

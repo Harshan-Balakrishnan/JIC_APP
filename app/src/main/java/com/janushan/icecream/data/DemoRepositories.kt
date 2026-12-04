@@ -399,7 +399,7 @@ class DemoOrderRepository : OrderRepository {
         orders.update { list -> list.map { if (it.id == orderId) it.copy(receiptUrl = receiptUri, paymentStatus = PaymentStatus.PENDING_REVIEW) else it } }
         PaymentStatus.PENDING_REVIEW
     }
-    override suspend fun reviewPayment(orderId: String, status: PaymentStatus): Result<Unit> = runCatching {
+    override suspend fun reviewPayment(orderId: String, status: PaymentStatus, bankReference: String, receivedAmountMinor: Long?, reason: String): Result<Unit> = runCatching {
         orders.update { list -> list.map { if (it.id == orderId) it.copy(paymentStatus = status) else it } }
     }
 }

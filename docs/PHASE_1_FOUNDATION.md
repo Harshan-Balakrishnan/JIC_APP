@@ -1,0 +1,10 @@
+# Phase 1 - customer app foundation
+
+- Existing order status operations already use a callable. Rules prevent direct client order writes, so order transitions, stock and reward coordination remain server-controlled.
+- Checkout request IDs are bounded and content fingerprints prevent mismatched replay; retries return their original result before checking current opening or scheduling conditions. Older records without fingerprints remain readable.
+- Business settings updates use a server-side admin-only callable, validate a complete settings payload, and write brand, hours, delivery and audit together. Deploy the callable, app and rules as a coordinated staging release. Do not deploy rules alone.
+- The website and Android app use different Firebase projects. They remain separate for app-specific auth, editorial content, media and notifications; the ERP-owned API is the shared catalogue/order authority.
+- The direct ERP catalogue API client is debug/staging only. It is read-only, rejects stale/unmapped data, marks products non-purchasable and blocks checkout/payment mutations. Both client flags are off by default.
+- CI now runs Node source checks plus Android Gradle unit tests and debug builds against the stable Android API 36 SDK, using a pinned Gradle 9.5.0 distribution. The repository does not include the Gradle wrapper JAR; use a locally installed Gradle 9.5.0 until a reviewed wrapper bootstrap is added.
+- Removed 1,440 tracked generated files from app/build (about 212 MB). The existing .gitignore excludes future Android/Gradle build outputs; do not commit generated APKs, classes, intermediates or build caches.
+- Remaining tests: Firebase emulator rules/callable integration; order API integration with a restored synthetic MySQL database; concurrent POS/online/transfer/adjustment tests; full Firebase identity revocation/App Check; real Android device testing and owner acceptance. Do not enable customer ordering until stock mapping, bank reconciliation, order cancellation/refund rules and customer payment instructions are confirmed.

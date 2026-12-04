@@ -13,3 +13,7 @@ service-account*.json
 app/google-services.json
 functions/.env
 functions/node_modules
+
+# Generated Android and Gradle outputs; never include debug APKs in source commits.
+/app/build/
+**/build/
