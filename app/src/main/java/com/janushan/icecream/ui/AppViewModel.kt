@@ -319,6 +319,10 @@ class AppViewModel(application: Application): AndroidViewModel(application){
             onResult(Result.failure(IllegalStateException("Reconnect to place your order. Your cart is still saved.")))
             return@launch
         }
+        if (paymentMethod !in availablePaymentMethods(s.settings, fulfilment)) {
+            onResult(Result.failure(IllegalStateException("Choose an available payment method for your fulfilment option.")))
+            return@launch
+        }
         if (!s.settings.acceptingOrders) {
             onResult(Result.failure(IllegalStateException(s.settings.temporaryClosureMessage)))
             return@launch
