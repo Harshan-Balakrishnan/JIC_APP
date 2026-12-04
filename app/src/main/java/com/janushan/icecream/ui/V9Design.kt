@@ -765,8 +765,8 @@ fun V8HomeScreen(
 
             item { V10Hero(state.settings, promos.firstOrNull(), onExplore, onOffers) }
 
-            item {
-                V10Section("Order in seconds")
+            if (state.settings.pickupEnabled || state.settings.deliveryEnabled) item {
+                V10Section("Find your favourite")
                 Spacer(Modifier.height(8.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (state.settings.pickupEnabled) V10QuickChoice(Icons.Default.ShoppingBag, "Pickup", "Browse the menu for pickup", onExplore)
