@@ -88,7 +88,7 @@ class ErpCatalogueApiClientTest {
         val local = listOf(Product(id = "waffle_boat", name = "Local name", price = 999))
         val publication = publicationMap()
         val projection = publication.getValue("projection") as Map<*, *>
-        val row = (projection.getValue("items") as List<*>).single() as Map<*, *>
+        val row = (projection["items"] as List<*>).single() as Map<*, *>
         val fractional = publication + ("projection" to (projection + ("items" to listOf(row + ("priceMinor" to 12_525L)))))
         assertTrue(ErpCataloguePreview.merge(local, fractional, now).isEmpty())
 
