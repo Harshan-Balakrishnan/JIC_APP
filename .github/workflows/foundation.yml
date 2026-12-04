@@ -30,5 +30,5 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.5.0"
-      - run: sdkmanager "platforms;android-37"
+      - run: sdkmanager "platforms;android-36"
       - run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PUSE_FIREBASE=false -PUSE_ERP_PREVIEW=false -PUSE_ERP_API_PREVIEW=false
