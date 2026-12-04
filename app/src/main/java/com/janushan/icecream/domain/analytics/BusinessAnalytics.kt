@@ -65,7 +65,7 @@ fun calculateBusinessSnapshot(
         averageOrderValue = if (sevenDays.isEmpty()) 0 else sevenDays.sumOf { it.total } / sevenDays.size,
         lowStockProducts = low,
         outOfStockProducts = out,
-        scheduledOrders = valid.count { it.timingType.name == "SCHEDULED" && it.status != OrderStatus.COMPLETED },
+        scheduledOrders = sevenDays.count { it.timingType.name == "SCHEDULED" },
         topProductName = top?.key ?: "No sales yet",
         topProductUnits = top?.value ?: 0
     )
