@@ -1774,11 +1774,11 @@ fun CartScreen(
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = { vm.change(item.cartKey, -1) }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Remove, null, modifier = Modifier.size(16.dp), tint = RoyalBlue) }
+                                    IconButton(onClick = { vm.change(item.cartKey, -1) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Remove, "Decrease quantity of ${item.product.name}", modifier = Modifier.size(16.dp), tint = RoyalBlue) }
                                     Text(item.quantity.toString(), color = Color(0xFF111827), fontSize = 12.sp, fontWeight = FontWeight.Black)
-                                    IconButton(onClick = { vm.change(item.cartKey, 1) }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp), tint = RoyalBlue) }
+                                    IconButton(onClick = { vm.change(item.cartKey, 1) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Add, "Increase quantity of ${item.product.name}", modifier = Modifier.size(16.dp), tint = RoyalBlue) }
                                 }
-                                IconButton(onClick = { vm.remove(item.cartKey) }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.DeleteOutline, null, tint = BrandRed, modifier = Modifier.size(18.dp)) }
+                                IconButton(onClick = { vm.remove(item.cartKey) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.DeleteOutline, "Remove ${item.product.name} from cart", tint = BrandRed, modifier = Modifier.size(18.dp)) }
                             }
                         }
                     }
