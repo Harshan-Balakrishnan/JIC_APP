@@ -4,6 +4,7 @@ import com.janushan.icecream.domain.model.CustomerOrder
 import com.janushan.icecream.domain.model.OrderStatus
 import com.janushan.icecream.domain.model.Product
 import java.util.Calendar
+import java.util.TimeZone
 
 /**
  * Client-side operational snapshot used by the admin dashboard.
@@ -29,7 +30,7 @@ fun calculateBusinessSnapshot(
     products: List<Product>,
     nowMillis: Long = System.currentTimeMillis()
 ): BusinessSnapshot {
-    val startToday = Calendar.getInstance().apply {
+    val startToday = Calendar.getInstance(TimeZone.getTimeZone("Asia/Colombo")).apply {
         timeInMillis = nowMillis
         set(Calendar.HOUR_OF_DAY, 0)
         set(Calendar.MINUTE, 0)
@@ -38,15 +39,15 @@ fun calculateBusinessSnapshot(
     }.timeInMillis
     val startSevenDays = startToday - 6L * 24L * 60L * 60L * 1000L
 
-    val valid = orders.filter { it.status != OrderStatus.CANCELLED }
+    val valid = orders.filter { it.status != OrderStatus.CANCELLED && it.createdAt <= nowMillis }
     val today = valid.filter { it.createdAt >= startToday }
     val sevenDays = valid.filter { it.createdAt >= startSevenDays }
-    val paymentPending = orders.count {
+    val paymentPending = valid.count {
         it.paymentStatus.name == "PENDING_REVIEW" || it.paymentStatus.name == "AWAITING_RECEIPT"
     }
-    val open = orders.count { it.status != OrderStatus.COMPLETED && it.status != OrderStatus.CANCELLED }
+    val open = valid.count { it.status != OrderStatus.COMPLETED }
 
-    val top = valid
+    val top = sevenDays
         .flatMap { order -> order.items }
         .groupingBy { it.product.name.ifBlank { it.product.id } }
         .fold(0) { total, item -> total + item.quantity }
@@ -61,10 +62,10 @@ fun calculateBusinessSnapshot(
         openOrders = open,
         pendingPayments = paymentPending,
         rangeSales = sevenDays.sumOf { it.total },
-        averageOrderValue = if (valid.isEmpty()) 0 else valid.sumOf { it.total } / valid.size,
+        averageOrderValue = if (sevenDays.isEmpty()) 0 else sevenDays.sumOf { it.total } / sevenDays.size,
         lowStockProducts = low,
         outOfStockProducts = out,
-        scheduledOrders = orders.count { it.timingType.name == "SCHEDULED" && it.status != OrderStatus.CANCELLED },
+        scheduledOrders = valid.count { it.timingType.name == "SCHEDULED" && it.status != OrderStatus.COMPLETED },
         topProductName = top?.key ?: "No sales yet",
         topProductUnits = top?.value ?: 0
     )
