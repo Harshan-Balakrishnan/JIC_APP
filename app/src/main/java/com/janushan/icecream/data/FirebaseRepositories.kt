@@ -5,6 +5,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageMetadata
 import android.content.Context
 import android.net.Uri
 import com.google.firebase.firestore.MetadataChanges
@@ -302,14 +303,32 @@ class FirebaseSettingsRepository(
             if (value.isBlank()) return value
             val uri = Uri.parse(value)
             if (uri.scheme != "content" && uri.scheme != "file") return value
+            val mime = when (uri.scheme) {
+                "content" -> context.contentResolver.getType(uri)
+                else -> when (uri.path?.substringAfterLast('.', "")?.lowercase()) {
+                    "jpg", "jpeg" -> "image/jpeg"
+                    "png" -> "image/png"
+                    "webp" -> "image/webp"
+                    else -> null
+                }
+            }?.lowercase()
+            require(mime in setOf("image/jpeg", "image/png", "image/webp")) {
+                "Select a JPEG, PNG or WebP image."
+            }
+            val extension = when (mime) {
+                "image/jpeg" -> "jpg"
+                "image/png" -> "png"
+                else -> "webp"
+            }
             val input = if (uri.scheme == "content") {
                 context.contentResolver.openInputStream(uri)
             } else {
                 java.io.File(uri.path.orEmpty()).inputStream().takeIf { uri.path.orEmpty().isNotBlank() }
             } ?: return value
             input.use { stream ->
-                val ref = storage.reference.child("$path/${System.currentTimeMillis()}.jpg")
-                ref.putStream(stream).await()
+                val ref = storage.reference.child("$path/${System.currentTimeMillis()}.$extension")
+                val metadata = StorageMetadata.Builder().setContentType(mime).build()
+                ref.putStream(stream, metadata).await()
                 return ref.downloadUrl.await().toString()
             }
         }
