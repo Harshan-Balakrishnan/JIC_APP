@@ -1812,7 +1812,7 @@ fun CheckoutScreen(
     val deliveryBlockedByProduct = state.cart.any { !it.product.deliveryAvailable }
     val deliveryAllowed = state.settings.deliveryEnabled && !deliveryBlockedByProduct
     var fulfilment by remember(deliveryAllowed, state.settings.pickupEnabled) {
-        mutableStateOf(if (deliveryAllowed) FulfilmentType.DELIVERY else FulfilmentType.PICKUP)
+        mutableStateOf(if (state.settings.pickupEnabled) FulfilmentType.PICKUP else FulfilmentType.DELIVERY)
     }
     // Only configured methods compatible with the selected fulfilment are shown.
     val paymentOptions = availablePaymentMethods(state.settings, fulfilment)
@@ -1860,7 +1860,7 @@ fun CheckoutScreen(
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             receiptUri = uri.toString()
-            receiptMessage = "Receipt selected. OCR security check will run before submission."
+            receiptMessage = "Receipt selected. The shop will review the payment after submission."
         }
     }
 
@@ -1883,7 +1883,7 @@ fun CheckoutScreen(
         FulfilmentType.PICKUP -> state.settings.pickupEnabled
         FulfilmentType.DELIVERY -> deliveryAllowed && state.deliveryQuote.available
     }
-    val canPlace = !BuildConfig.USE_ERP_PREVIEW && !BuildConfig.USE_ERP_API_PREVIEW && state.cart.isNotEmpty() &&
+    val canPlace = !BuildConfig.USE_ERP_PREVIEW && !BuildConfig.USE_ERP_API_PREVIEW && state.isOnline && state.settings.acceptingOrders && state.cart.isNotEmpty() &&
         paymentOptions.isNotEmpty() &&
         fulfilmentAvailable &&
         !(state.settings.minimumOrder > 0 && subtotal < state.settings.minimumOrder) &&
@@ -1892,12 +1892,15 @@ fun CheckoutScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Checkout") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) } })
+            TopAppBar(title = { Text("Checkout") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") } })
         },
         bottomBar = {
             if (createdOrder == null) Surface(color = Navy, contentColor = White) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if(BuildConfig.USE_ERP_PREVIEW || BuildConfig.USE_ERP_API_PREVIEW) Text("ERP catalogue preview is read-only. Contact Janushan to confirm stock and your order.", color = Gold, fontWeight = FontWeight.Bold)
+                    if (!state.isOnline) Text("You are offline. Reconnect to place your order; your cart is saved.", color = White, fontSize = 13.sp)
+                    else if (!state.settings.acceptingOrders) Text(state.settings.temporaryClosureMessage, color = White, fontSize = 13.sp)
+                    else if (fulfilment == FulfilmentType.DELIVERY && !state.deliveryQuote.available) Text("Choose your location to confirm delivery availability and fee.", color = White, fontSize = 13.sp)
                     Row { Text("Total", Modifier.weight(1f)); Text("Rs. $total", fontSize = 22.sp, fontWeight = FontWeight.Black) }
                     JanushanPrimaryButton(
                         if (loading) "Securing your order…" else "Place Order • Rs. $total",
@@ -2008,7 +2011,7 @@ fun CheckoutScreen(
                             )
                         }
                         if (timingType == OrderTimingType.SCHEDULED) {
-                            Text("Reserve a preparation slot. Your order is still confirmed by Janushan before preparation starts.", color = checkoutMuted, fontSize = 11.sp)
+                            Text("Reserve a preparation slot. Your order is still confirmed by Janushan before preparation starts.", color = checkoutBody.copy(alpha = .75f), fontSize = 11.sp)
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                 items(scheduleSlots, key = { it.startAt }) { slot ->
                                     FilterChip(
@@ -2021,7 +2024,7 @@ fun CheckoutScreen(
                                 }
                             }
                         } else if (!state.settings.scheduledOrdersEnabled) {
-                            Text("Scheduled ordering is currently paused by the business.", color = checkoutMuted, fontSize = 11.sp)
+                            Text("Scheduled ordering is currently paused by the business.", color = checkoutBody.copy(alpha = .75f), fontSize = 11.sp)
                         }
                     }
                 }
@@ -2089,8 +2092,8 @@ fun CheckoutScreen(
                         }
                         if (state.settings.cardPayment || state.settings.onlinePayment) {
                             Text(
-                                "Card and online gateway payments are not connected yet. Cash and bank transfer are available.",
-                                color = checkoutMuted,
+                                "Card and online gateway payments are not connected yet. Choose an available option above.",
+                                color = checkoutBody.copy(alpha = .75f),
                                 fontSize = 11.sp
                             )
                         }
