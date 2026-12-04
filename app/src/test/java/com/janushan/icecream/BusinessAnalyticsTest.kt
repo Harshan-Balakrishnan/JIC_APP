@@ -32,4 +32,28 @@ class BusinessAnalyticsTest {
         assertEquals(0, snapshot.outOfStockProducts)
         assertTrue(snapshot.rangeSales >= 1050)
     }
+
+    @Test
+    fun localDashboardUsesColomboWindowAndExcludesCancelledAndFutureOrders() {
+        val now = java.time.Instant.parse("2026-12-04T19:00:00Z").toEpochMilli()
+        val recentProduct = Product(id = "new", name = "Recent", price = 200)
+        val oldProduct = Product(id = "old", name = "Old", price = 999)
+        fun order(id: String, at: String, product: Product, total: Int, status: OrderStatus) =
+            CustomerOrder(id = id, createdAt = java.time.Instant.parse(at).toEpochMilli(),
+                items = listOf(CartItem(product, 1)), total = total, status = status)
+        val orders = listOf(
+            order("today", "2026-12-04T18:45:00Z", recentProduct, 200, OrderStatus.PENDING),
+            order("yesterday", "2026-12-04T18:00:00Z", recentProduct, 100, OrderStatus.COMPLETED),
+            order("old", "2026-11-27T18:00:00Z", oldProduct, 999, OrderStatus.COMPLETED),
+            order("cancelled", "2026-12-04T18:50:00Z", oldProduct, 999, OrderStatus.CANCELLED),
+            order("future", "2026-12-05T18:00:00Z", oldProduct, 999, OrderStatus.PENDING)
+        )
+        val snapshot = calculateBusinessSnapshot(orders, emptyList(), now)
+        assertEquals(1, snapshot.todayOrders)
+        assertEquals(200, snapshot.todaySales)
+        assertEquals(300, snapshot.rangeSales)
+        assertEquals(150, snapshot.averageOrderValue)
+        assertEquals("Recent", snapshot.topProductName)
+        assertEquals(1, snapshot.openOrders)
+    }
 }
