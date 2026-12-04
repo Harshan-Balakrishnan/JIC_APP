@@ -41,7 +41,7 @@ tasks.configureEach {
 
 android {
     namespace = "com.janushan.icecream"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.janushan.icecream"
