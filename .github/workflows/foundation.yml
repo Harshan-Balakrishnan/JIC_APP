@@ -32,4 +32,11 @@ jobs:
           gradle-version: "9.5.0"
       - run: sdkmanager "platforms;android-36"
       - run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PUSE_FIREBASE=false -PUSE_ERP_PREVIEW=false -PUSE_ERP_API_PREVIEW=false
+      - run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/jic-app-default-debug.apk
       - run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PUSE_FIREBASE=false -PUSE_ERP_PREVIEW=false -PUSE_ERP_API_PREVIEW=true -PERP_API_BASE_URL=https://erp-staging.example
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jic-app-default-debug-apk
+          path: app/build/outputs/apk/debug/jic-app-default-debug.apk
+          if-no-files-found: error
+          retention-days: 7
