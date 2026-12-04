@@ -472,7 +472,7 @@ private fun V10Section(title: String, action: String? = null, onAction: (() -> U
             Box(Modifier.padding(top = 5.dp).width(28.dp).height(3.dp).clip(CircleShape).background(V10Gold))
         }
         if (action != null && onAction != null) {
-            Text(action, color = V10Blue, fontSize = 9.sp, fontWeight = FontWeight.Black, modifier = Modifier.clickable(onClick = onAction))
+            TextButton(onClick = onAction) { Text(action, color = V10Blue, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -520,8 +520,8 @@ private fun V10ProductCard(product: Product, isFavourite: Boolean, onFavourite: 
                     )
                 }
                 if (!product.isPurchasable) {
-                    Surface(Modifier.align(Alignment.BottomStart).padding(9.dp), color = V10Red, shape = RoundedCornerShape(50.dp)) {
-                        Text(if (product.stockManaged && product.stockQuantity <= 0) "Sold out" else "Unavailable", color = White, fontSize = 7.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+                    Surface(Modifier.align(Alignment.BottomStart).padding(9.dp), color = if (product.previewOnly) V10Blue else V10Red, shape = RoundedCornerShape(50.dp)) {
+                        Text(if (product.previewOnly) "Preview only" else if (product.stockManaged && product.stockQuantity <= 0) "Sold out" else "Unavailable", color = White, fontSize = 7.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
                     }
                 }
             }
@@ -538,10 +538,10 @@ private fun V10ProductCard(product: Product, isFavourite: Boolean, onFavourite: 
                     FilledIconButton(
                         onClick = onAdd,
                         enabled = product.isPurchasable,
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(48.dp),
                         colors = IconButtonDefaults.filledIconButtonColors(containerColor = V10Blue, contentColor = White, disabledContainerColor = V10Line)
                     ) {
-                        Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Add, contentDescription = "Add ${product.name} to cart", modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -628,8 +628,8 @@ private fun V10LatestOrderCard(order: CustomerOrder, vm: AppViewModel, onCart: (
                     Text("Track", color = V10Blue, fontSize = 9.sp, fontWeight = FontWeight.Black)
                 }
                 Spacer(Modifier.width(7.dp))
-                Button(onClick = { order.items.forEach { vm.add(it.product, it.quantity) }; onCart() }, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = V10Blue), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)) {
-                    Text("Again", color = White, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                Button(onClick = onTrack, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = V10Blue), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)) {
+                    Text("Reorder", color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -717,8 +717,8 @@ fun V8HomeScreen(
     onOrder: (String) -> Unit
 ) {
     val featured = state.products.firstOrNull { it.featured && it.isPurchasable } ?: state.products.firstOrNull { it.isPurchasable }
-    val popular = state.products.filter { it.popular && it.isPurchasable }.sortedBy { it.displayOrder }.ifEmpty {
-        state.products.filter { it.isPurchasable }.sortedBy { it.displayOrder }.take(6)
+    val popular = state.products.filter { it.popular && (it.isPurchasable || it.previewOnly) }.sortedBy { it.displayOrder }.ifEmpty {
+        state.products.filter { it.isPurchasable || it.previewOnly }.sortedBy { it.displayOrder }.take(6)
     }
     val promos = state.promotions.filter(::isPromotionCurrentlyActive).take(5)
     val latest = state.orders.firstOrNull()
@@ -773,8 +773,8 @@ fun V8HomeScreen(
                 V10Section("Order in seconds")
                 Spacer(Modifier.height(8.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    V10QuickChoice(Icons.Default.ShoppingBag, "Pickup", "Ready when you arrive", onExplore)
-                    V10QuickChoice(Icons.Default.DeliveryDining, "Delivery", "Fresh to your door", onExplore)
+                    if (state.settings.pickupEnabled) V10QuickChoice(Icons.Default.ShoppingBag, "Pickup", "Browse the menu for pickup", onExplore)
+                    if (state.settings.deliveryEnabled) V10QuickChoice(Icons.Default.DeliveryDining, "Delivery", "Check availability at checkout", onExplore)
                 }
             }
 
@@ -784,7 +784,7 @@ fun V8HomeScreen(
                     Spacer(Modifier.height(8.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(end = 4.dp)) {
                         items(popular.take(6), key = { it.id }) { p ->
-                            V10ProductCard(p.localized(state.language), state.favouriteIds.contains(p.id), { vm.toggleFavourite(p.id) }, { onProduct(p.id) }, { vm.add(p) }, Modifier.width(190.dp))
+                            V10ProductCard(p.localized(state.language), state.favouriteIds.contains(p.id), { vm.toggleFavourite(p.id) }, { onProduct(p.id) }, { if (p.flavourRequired) onProduct(p.id) else vm.add(p) }, Modifier.width(190.dp))
                         }
                     }
                 }
