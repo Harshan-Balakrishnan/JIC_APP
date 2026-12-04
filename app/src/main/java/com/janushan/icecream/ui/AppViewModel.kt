@@ -331,6 +331,10 @@ class AppViewModel(application: Application): AndroidViewModel(application){
             onResult(Result.failure(IllegalStateException("Choose a scheduled time.")))
             return@launch
         }
+        if (timingType == OrderTimingType.SCHEDULED && scheduledStartAt != null && scheduledStartAt <= System.currentTimeMillis()) {
+            onResult(Result.failure(IllegalStateException("That time has passed. Choose another preparation time.")))
+            return@launch
+        }
         if (timingType == OrderTimingType.SCHEDULED && !s.settings.scheduledOrdersEnabled) {
             onResult(Result.failure(IllegalStateException("Scheduled ordering is currently unavailable.")))
             return@launch
