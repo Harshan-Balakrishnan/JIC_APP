@@ -59,6 +59,45 @@ class ErpCatalogueApiClientTest {
         assertFalse(product.isPurchasable)
     }
 
+    @Test
+    fun staleOrFutureCatalogueNeverFallsBackToLocalPrice() {
+        val local = listOf(Product(id = "waffle_boat", name = "Local name", price = 999))
+        val generated = Instant.parse("2026-12-04T05:00:00Z").toEpochMilli()
+        assertTrue(ErpCataloguePreview.merge(local, publicationMap(), generated + 900_001L).isEmpty())
+        assertTrue(ErpCataloguePreview.merge(local, publicationMap(), generated - 60_001L).isEmpty())
+        assertTrue(ErpCataloguePreview.merge(local, null, generated).isEmpty())
+    }
+
+    @Test
+    fun unmappedOrDuplicateBindingsDoNotExposeEditorialProducts() {
+        val now = Instant.parse("2026-12-04T05:05:00Z").toEpochMilli()
+        val local = listOf(Product(id = "waffle_boat", name = "Local name", price = 999))
+        val publication = publicationMap()
+        val bindings = publication.getValue("bindings") as Map<*, *>
+        val missing = publication + ("bindings" to (bindings + ("android" to emptyList<Any>())))
+        assertTrue(ErpCataloguePreview.merge(local, missing, now).isEmpty())
+
+        val row = mapOf("productId" to "waffle_boat", "sku" to "TEST-CUP", "locationId" to "TEST-SHOP")
+        val duplicates = publication + ("bindings" to (bindings + ("android" to listOf(row, row))))
+        assertTrue(ErpCataloguePreview.merge(local, duplicates, now).isEmpty())
+    }
+
+    @Test
+    fun fractionalRupeesAreWithheldAndSoldOutItemsRemainReadOnly() {
+        val now = Instant.parse("2026-12-04T05:05:00Z").toEpochMilli()
+        val local = listOf(Product(id = "waffle_boat", name = "Local name", price = 999))
+        val publication = publicationMap()
+        val projection = publication.getValue("projection") as Map<*, *>
+        val row = (projection.getValue("items") as List<*>).single() as Map<*, *>
+        val fractional = publication + ("projection" to (projection + ("items" to listOf(row + ("priceMinor" to 12_525L)))))
+        assertTrue(ErpCataloguePreview.merge(local, fractional, now).isEmpty())
+
+        val soldOut = publication + ("projection" to (projection + ("items" to listOf(row + ("availability" to "sold-out")))))
+        val product = ErpCataloguePreview.merge(local, soldOut, now).single()
+        assertTrue(product.previewOnly)
+        assertFalse(product.isPurchasable)
+    }
+
     private fun publicationMap(): Map<String, Any?> = mapOf(
         "mode" to "erp-preview",
         "projection" to mapOf(
