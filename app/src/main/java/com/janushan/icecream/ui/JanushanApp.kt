@@ -461,7 +461,6 @@ private fun SplashScreen(settings: AppSettings = AppSettings()) {
         Column(Modifier.align(Alignment.Center).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(250.dp), contentAlignment = Alignment.Center) {
                 JanushanLogo(Modifier.size(236.dp).scale(logoScale), settings.logoImageUrl)
-                Image(painterResource(R.drawable.mascot_peek), "JANU", Modifier.size(92.dp).align(Alignment.BottomEnd).offset(x = 18.dp, y = 12.dp))
             }
             Text("JANUSHAN", color = White, fontSize = 29.sp, fontWeight = FontWeight.Black, letterSpacing = 2.2.sp)
             Text("ICE CREAM", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
@@ -1922,7 +1921,7 @@ fun CheckoutScreen(
         }
     ) { pad ->
         LazyColumn(
-            Modifier.fillMaxSize().background(MidnightNavy).padding(pad),
+            Modifier.fillMaxSize().background(JicBackground).padding(pad),
             contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             createdOrder?.let { submittedOrder ->
@@ -1961,17 +1960,17 @@ fun CheckoutScreen(
                 item {
                     Row(Modifier.fillMaxWidth().heightIn(min = 88.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Checkout", color = White, fontSize = 28.sp, fontWeight = FontWeight.Black)
-                            Text("A clear final check before your scoop leaves us.", color = White.copy(alpha = .78f), fontSize = 11.sp)
+                            Text("Checkout", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Black)
+                            Text("Review your details before placing your order.", color = TextSecondary, fontSize = 11.sp)
                         }
                         JicMascot(state.settings.mascotCheckoutImageUrl, R.drawable.mascot_thumbs, "JANU checkout mascot", Modifier.size(92.dp))
                     }
-                    Text("How should we get it to you?", color = White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+                    Text("How would you like your order?", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Black)
                 }
             if (deliveryBlockedByProduct) item {
-                Surface(color = Gold.copy(alpha = .12f), shape = RoundedCornerShape(18.dp)) {
+                Surface(color = MilkSoft, shape = RoundedCornerShape(18.dp)) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Info, null, tint = Gold); Spacer(Modifier.width(8.dp)); Text("Delivery is hidden because your cart contains a pickup-only product. You can still place the order for store pickup.", color = Gold, fontSize = 12.sp)
+                        Icon(Icons.Default.Info, null, tint = RoyalBlue); Spacer(Modifier.width(8.dp)); Text("Delivery is unavailable for one or more items. Choose pickup if available.", color = Ink, fontSize = 12.sp)
                     }
                 }
             }
@@ -1986,7 +1985,7 @@ fun CheckoutScreen(
                     Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("WHEN SHOULD WE PREPARE IT?", color = Gold, fontWeight = FontWeight.Black, fontSize = 10.sp)
+                                Text("WHEN SHOULD WE PREPARE IT?", color = RoyalBlue, fontWeight = FontWeight.Black, fontSize = 10.sp)
                                 Text("Choose now or reserve a time", fontWeight = FontWeight.Bold)
                             }
                             Icon(Icons.Default.Schedule, contentDescription = null, tint = Gold)
@@ -2037,7 +2036,7 @@ fun CheckoutScreen(
                         OutlinedButton(onClick = { permissionLauncher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = RoyalBlue)) { Icon(Icons.Default.MyLocation, null); Spacer(Modifier.width(8.dp)); Text("Use My Current Location") }
                         if (deliveryAddress.isNotBlank()) Text(deliveryAddress, color = checkoutBody.copy(alpha = .75f), fontSize = 12.sp)
                         if (locationMessage.isNotBlank()) Text(locationMessage, color = checkoutBody.copy(alpha = .75f), fontSize = 11.sp)
-                        if (state.deliveryQuote.available) Text("${state.deliveryQuote.message} • Rs. ${state.deliveryQuote.fee}", color = Gold, fontWeight = FontWeight.Bold)
+                        if (state.deliveryQuote.available) Text("${state.deliveryQuote.message} • Rs. ${state.deliveryQuote.fee}", color = RoyalBlue, fontWeight = FontWeight.Bold)
                         else if (deliveryLocation != null) Text(state.deliveryQuote.message, color = BrandRed, fontSize = 12.sp)
                     }
                 }
@@ -2130,13 +2129,13 @@ fun CheckoutScreen(
                         state.cart.forEach { item -> Row { Text("${item.product.name} × ${item.quantity}", Modifier.weight(1f)); Text("Rs. ${item.product.price * item.quantity}") } }
                         HorizontalDivider(Modifier.padding(vertical = 6.dp))
                         Row { Text("Subtotal", Modifier.weight(1f), color = checkoutBody); Text("Rs. $subtotal", color = checkoutBody) }
-                        if (promotionDiscount > 0) Row { Text("${promotion?.title ?: "Offer"}", Modifier.weight(1f), color = Gold, maxLines = 1); Text("- Rs. $promotionDiscount", color = Gold, fontWeight = FontWeight.Bold) }
+                        if (promotionDiscount > 0) Row { Text("${promotion?.title ?: "Offer"}", Modifier.weight(1f), color = RoyalBlue, maxLines = 1); Text("- Rs. $promotionDiscount", color = RoyalBlue, fontWeight = FontWeight.Bold) }
                         if (deliveryFee > 0) Row { Text("Delivery", Modifier.weight(1f), color = checkoutBody.copy(alpha = .75f)); Text("Rs. $deliveryFee", color = checkoutBody.copy(alpha = .75f)) }
                         Row { Text("Total", Modifier.weight(1f), fontWeight = FontWeight.Bold, color = checkoutBody); Text("Rs. $total", fontWeight = FontWeight.Black, color = RoyalBlue) }
                     }
                 }
             }
-                if (state.settings.minimumOrder > 0 && subtotal < state.settings.minimumOrder) item { Text("Minimum order is Rs. ${state.settings.minimumOrder}.", color = Gold) }
+                if (state.settings.minimumOrder > 0 && subtotal < state.settings.minimumOrder) item { Text("Minimum order is Rs. ${state.settings.minimumOrder}.", color = Ink) }
                 error?.let { message -> if (message.isNotBlank()) item { Text(message, color = BrandRed) } }
             }
         }
