@@ -659,6 +659,21 @@ private fun RowScope.V10Trust(icon: androidx.compose.ui.graphics.vector.ImageVec
 }
 
 @Composable
+internal fun FestivalDemoBanner(theme: String) {
+    val greeting = festivalGreetings[theme] ?: return
+    Surface(color = V10BlueDeep, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.AutoAwesome, null, tint = V10Gold, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("CELEBRATE WITH JANUSHAN", color = White.copy(alpha = .78f), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(greeting, color = V10Gold, fontSize = 17.sp, fontWeight = FontWeight.Black)
+            }
+        }
+    }
+}
+
+@Composable
 fun V8HomeScreen(
     state: AppUiState,
     vm: AppViewModel,
@@ -677,6 +692,14 @@ fun V8HomeScreen(
     val promos = state.promotions.filter(::isPromotionCurrentlyActive).take(5)
     val latest = state.orders.firstOrNull()
     val cartCount = state.cart.sumOf { it.quantity }
+    var festivalNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000)
+            festivalNow = System.currentTimeMillis()
+        }
+    }
+    val demoFestival = if (!BuildConfig.USE_FIREBASE) activeDemoFestival(state.settings, festivalNow) else null
     var announcementDismissed by rememberSaveable(state.settings.announcement) { mutableStateOf(false) }
     val announcementText = when (state.language) {
         "ta" -> state.settings.announcementTa.ifBlank { state.settings.announcement }
@@ -721,6 +744,11 @@ fun V8HomeScreen(
                 }
             }
 
+            if (demoFestival != null) item {
+                AnimatedVisibility(visible = true, enter = fadeIn(tween(250)) + slideInVertically(initialOffsetY = { -it / 5 })) {
+                    FestivalDemoBanner(demoFestival)
+                }
+            }
             item { V10Hero(state.settings, promos.firstOrNull(), onExplore, onOffers) }
 
             if (state.settings.pickupEnabled || state.settings.deliveryEnabled) item {

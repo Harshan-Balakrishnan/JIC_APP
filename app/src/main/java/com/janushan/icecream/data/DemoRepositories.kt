@@ -185,7 +185,12 @@ class DemoSettingsRepository(context: Context) : SettingsRepository {
             scheduledOrdersEnabled = prefs.getBoolean("scheduledOrdersEnabled", true),
             scheduleLeadMinutes = prefs.getInt("scheduleLeadMinutes", 45),
             scheduleHorizonDays = prefs.getInt("scheduleHorizonDays", 7),
-            maxScheduledOrdersPerSlot = prefs.getInt("maxScheduledOrdersPerSlot", 8)
+            maxScheduledOrdersPerSlot = prefs.getInt("maxScheduledOrdersPerSlot", 8),
+            festivalEnabled = prefs.getBoolean("festivalEnabled", false),
+            festivalAutoFixed = prefs.getBoolean("festivalAutoFixed", false),
+            festivalTheme = prefs.getString("festivalTheme", null) ?: "",
+            festivalStartDate = prefs.getString("festivalStartDate", null) ?: "",
+            festivalEndDate = prefs.getString("festivalEndDate", null) ?: ""
         )
     }
 
@@ -216,6 +221,11 @@ class DemoSettingsRepository(context: Context) : SettingsRepository {
             .putString("mascotSuccessImageUrl", v.mascotSuccessImageUrl)
             .putString("mascotProfileImageUrl", v.mascotProfileImageUrl)
             .putString("mascotAdminImageUrl", v.mascotAdminImageUrl)
+            .putBoolean("festivalEnabled", v.festivalEnabled)
+            .putBoolean("festivalAutoFixed", v.festivalAutoFixed)
+            .putString("festivalTheme", v.festivalTheme)
+            .putString("festivalStartDate", v.festivalStartDate)
+            .putString("festivalEndDate", v.festivalEndDate)
             .putBoolean("deliveryEnabled", v.deliveryEnabled)
             .putBoolean("pickupEnabled", v.pickupEnabled)
             .putInt("deliveryFee", v.deliveryFee)

@@ -3827,8 +3827,30 @@ private fun AdminSettingsCard(
                 }
             }
 
+            if (!BuildConfig.USE_FIREBASE) {
+                HorizontalDivider()
+                Text("Festival themes · demo only", color = RoyalBlue, fontWeight = FontWeight.Black)
+                Text("Saved on this device only. It does not control the website, ERP or live app.", color = TextSecondary, fontSize = 12.sp)
+                AdminToggle("Schedule a festival", draft.festivalEnabled) { draft = draft.copy(festivalEnabled = it) }
+                AdminToggle("Repeat Halloween and Christmas", draft.festivalAutoFixed) { draft = draft.copy(festivalAutoFixed = it) }
+                if (draft.festivalEnabled) {
+                    Text("Choose a festival", fontWeight = FontWeight.Bold)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(festivalGreetings.keys.toList()) { theme ->
+                            FilterChip(selected = draft.festivalTheme == theme, onClick = { draft = draft.copy(festivalTheme = theme) }, label = { Text(festivalGreetings.getValue(theme)) })
+                        }
+                    }
+                    OutlinedTextField(value = draft.festivalStartDate, onValueChange = { draft = draft.copy(festivalStartDate = it.take(10)) }, label = { Text("Start date · YYYY-MM-DD") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = draft.festivalEndDate, onValueChange = { draft = draft.copy(festivalEndDate = it.take(10)) }, label = { Text("End date · YYYY-MM-DD") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text("Dates use Sri Lanka time. Confirm dates each year; scheduled festivals take priority.", color = TextSecondary, fontSize = 12.sp)
+                    festivalScheduleError(draft)?.let { Text(it, color = BrandRed, fontSize = 12.sp) }
+                    if (draft.festivalTheme in festivalGreetings) FestivalDemoBanner(draft.festivalTheme)
+                }
+            }
+
             Button(
                 onClick = { onSave(draft) },
+                enabled = BuildConfig.USE_FIREBASE || festivalScheduleError(draft) == null,
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = White, contentColor = MidnightNavy)
