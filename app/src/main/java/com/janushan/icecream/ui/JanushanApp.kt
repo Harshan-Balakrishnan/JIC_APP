@@ -3221,7 +3221,7 @@ fun AdminScreen(
                     Surface(color = Navy, shape = RoundedCornerShape(18.dp)) {
                         Text(
                             "No customer orders yet.",
-                            color = Color(0xFF667085),
+                            color = White.copy(alpha = .9f),
                             modifier = Modifier.padding(16.dp)
                         )
                     }
@@ -3687,7 +3687,7 @@ private fun AdminSettingsCard(
                 )
             }
 
-            Surface(color = ElevatedNavy.copy(alpha = .55f), contentColor = White, shape = RoundedCornerShape(18.dp)) {
+            Surface(color = Color(0xFFEAF1FC), contentColor = MidnightNavy, shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -3697,27 +3697,27 @@ private fun AdminSettingsCard(
                         Switch(checked = draft.scheduledOrdersEnabled, onCheckedChange = { draft = draft.copy(scheduledOrdersEnabled = it) })
                     }
                     if (draft.scheduledOrdersEnabled) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = draft.scheduleLeadMinutes.toString(),
                                 onValueChange = { draft = draft.copy(scheduleLeadMinutes = it.filter { c -> c.isDigit() }.toIntOrNull()?.coerceIn(30, 240) ?: 45) },
                                 label = { Text("Lead time (min)") },
                                 singleLine = true,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.fillMaxWidth()
                             )
                             OutlinedTextField(
                                 value = draft.scheduleHorizonDays.toString(),
                                 onValueChange = { draft = draft.copy(scheduleHorizonDays = it.filter { c -> c.isDigit() }.toIntOrNull()?.coerceIn(1, 14) ?: 7) },
                                 label = { Text("Booking window (days)") },
                                 singleLine = true,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.fillMaxWidth()
                             )
                             OutlinedTextField(
                                 value = draft.maxScheduledOrdersPerSlot.toString(),
                                 onValueChange = { draft = draft.copy(maxScheduledOrdersPerSlot = it.filter { c -> c.isDigit() }.toIntOrNull()?.coerceIn(1, 50) ?: 8) },
                                 label = { Text("Orders / slot") },
                                 singleLine = true,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
@@ -3868,7 +3868,7 @@ private fun AdminPulseMetric(label: String, value: Any, modifier: Modifier = Mod
     Surface(modifier = modifier, color = Navy.copy(alpha = .96f), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.padding(10.dp)) {
             Text(value.toString(), color = GoldSoft, fontWeight = FontWeight.Black, fontSize = 15.sp, maxLines = 1)
-            Text(label, color = TextSecondary, fontSize = 9.sp)
+            Text(label, color = White.copy(alpha = .9f), fontSize = 9.sp)
         }
     }
 }
@@ -4146,7 +4146,7 @@ private fun AdminMetric(
 
             Text(
                 label,
-                color = TextSecondary,
+                color = White.copy(alpha = .9f),
                 fontSize = 10.sp
             )
 
