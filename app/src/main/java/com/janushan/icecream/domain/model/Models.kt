@@ -91,7 +91,13 @@ data class AppSettings(
     val scheduledOrdersEnabled: Boolean = true,
     val scheduleLeadMinutes: Int = 45,
     val scheduleHorizonDays: Int = 7,
-    val maxScheduledOrdersPerSlot: Int = 8
+    val maxScheduledOrdersPerSlot: Int = 8,
+    // Demo-only until a single shared staging configuration is available.
+    val festivalEnabled: Boolean = false,
+    val festivalAutoFixed: Boolean = false,
+    val festivalTheme: String = "",
+    val festivalStartDate: String = "",
+    val festivalEndDate: String = ""
 )
 
 data class CartItem(

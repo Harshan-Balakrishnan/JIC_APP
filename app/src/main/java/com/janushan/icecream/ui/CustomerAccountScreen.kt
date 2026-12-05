@@ -60,7 +60,7 @@ fun CustomerAccountScreen(
     var mode by rememberSaveable { mutableStateOf(AccountMode.SIGN_IN) }
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf(state.customerEmail) }
-    var password by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
     var showPassword by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -70,14 +70,6 @@ fun CustomerAccountScreen(
         AccountSignedInView(state, vm, onBack)
         return
     }
-
-    val transition = rememberInfiniteTransition(label = "account-mascot")
-    val mascotOffset by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = -5f,
-        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "mascot-offset"
-    )
 
     Scaffold(
         topBar = {
@@ -93,21 +85,20 @@ fun CustomerAccountScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Box(
-                Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(30.dp))
-                    .background(Brush.linearGradient(listOf(MidnightNavy, RoyalBlue)))
+            Surface(
+                color = MidnightNavy,
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column(Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 135.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("KEEP YOUR JIC WORLD", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
-                    Text("Your favourites. Your orders. Your ScoopPoints.", color = White, fontSize = 19.sp, fontWeight = FontWeight.Black, lineHeight = 23.sp)
-                    Text("Sign in once and keep everything together.", color = White.copy(alpha = .78f), fontSize = 10.sp, lineHeight = 14.sp)
+                Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    JanushanLogo(Modifier.size(66.dp), state.settings.logoImageUrl)
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("YOUR JANUSHAN ACCOUNT", color = White.copy(alpha = .78f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Your orders, together.", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp)
+                        Text("Sign in to manage your account.", color = White.copy(alpha = .84f), fontSize = 13.sp, lineHeight = 18.sp)
+                    }
                 }
-                Image(
-                    painter = painterResource(R.drawable.janu_peeking),
-                    contentDescription = "JANU mascot",
-                    modifier = Modifier.align(Alignment.BottomEnd).offset(y = mascotOffset.dp).size(145.dp),
-                    contentScale = ContentScale.Fit
-                )
             }
 
             Surface(color = Cream, shape = RoundedCornerShape(18.dp)) {
@@ -146,10 +137,10 @@ fun CustomerAccountScreen(
                         fontWeight = FontWeight.Black
                     )
                     Text(
-                        if (mode == AccountMode.SIGN_IN) "Use your email and password to continue where you left off." else "Your current guest session can be upgraded without losing the same account ID, orders or rewards.",
+                        if (mode == AccountMode.SIGN_IN) "Use your email and password to continue where you left off." else "Create an account to keep your guest session linked when available.",
                         color = TextSecondary,
-                        fontSize = 10.sp,
-                        lineHeight = 15.sp
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp
                     )
 
                     AnimatedVisibility(mode == AccountMode.CREATE, enter = fadeIn() + scaleIn()) {
@@ -300,7 +291,7 @@ private fun AccountSignedInView(state: AppUiState, vm: AppViewModel, onBack: () 
             }
             Surface(color = Color(0xFFFFF4D7), shape = RoundedCornerShape(20.dp)) {
                 Row(Modifier.padding(13.dp), verticalAlignment = Alignment.Top) {
-                    Icon(Icons.Default.Lightbulb, null, tint = Ink); Spacer(Modifier.width(8.dp)); Text("Your guest session was upgraded rather than replaced, so your existing JIC identity remains connected.", color = Ink, fontSize = 10.sp, lineHeight = 14.sp)
+                    Icon(Icons.Default.Lightbulb, null, tint = Ink); Spacer(Modifier.width(8.dp)); Text("Your account keeps your profile and available order history together.", color = Ink, fontSize = 10.sp, lineHeight = 14.sp)
                 }
             }
             Spacer(Modifier.weight(1f))

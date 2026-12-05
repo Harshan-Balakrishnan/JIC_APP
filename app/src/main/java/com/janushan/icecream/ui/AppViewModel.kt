@@ -17,6 +17,10 @@ import android.content.Context
 import android.provider.Settings
 import androidx.lifecycle.viewModelScope
 import com.janushan.icecream.data.AppContainer
+import com.janushan.icecream.data.ErpFestivalApiClient
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import com.janushan.icecream.domain.model.*
 import com.janushan.icecream.domain.pricing.CartPricing
 import kotlinx.coroutines.Job
@@ -40,6 +44,7 @@ import kotlinx.coroutines.tasks.await
     val customerDisplayName: String = "Guest",
     val customerIsAnonymous: Boolean = true,
     val settings: AppSettings = AppSettings(),
+    val festivalPublication: FestivalPublication? = null,
     val language: String = "en",
     val deliveryQuote: DeliveryQuote = DeliveryQuote(),
     val isOnline: Boolean = true
@@ -70,13 +75,30 @@ class AppViewModel(application: Application): AndroidViewModel(application){
 
     init {
         authStateListener?.let { FirebaseAuth.getInstance().addAuthStateListener(it) }
+        if (BuildConfig.USE_ERP_API_PREVIEW && !BuildConfig.USE_FIREBASE) {
+            viewModelScope.launch {
+                val client = ErpFestivalApiClient()
+                while (isActive) {
+                    val now = System.currentTimeMillis()
+                    if ((_state.value.festivalPublication?.expiresAtMillis ?: 0L) <= now) {
+                        _state.update { it.copy(festivalPublication = null) }
+                    }
+                    val publication = try { client.fetch() }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { null }
+                    _state.update { it.copy(festivalPublication = publication) }
+                    val remaining = (publication?.expiresAtMillis ?: 0L) - System.currentTimeMillis()
+                    delay(if (remaining > 0L) minOf(60_000L, remaining) else 60_000L)
+                }
+            }
+        }
         viewModelScope.launch {
             networkMonitor.isOnline.collect { online -> _state.update { it.copy(isOnline = online) } }
         }
         viewModelScope.launch {
             AppContainer.products.observeProducts()
                 .catch {
-                    if (BuildConfig.USE_ERP_PREVIEW) _state.update { it.copy(products = emptyList()) }
+                    if (BuildConfig.USE_ERP_PREVIEW || BuildConfig.USE_ERP_API_PREVIEW) _state.update { it.copy(products = emptyList()) }
                     _events.tryEmit("Unable to refresh products right now.")
                 }
                 .collect { p -> _state.update { it.copy(products = p.filterNot(Product::archived)) } }
@@ -304,23 +326,51 @@ class AppViewModel(application: Application): AndroidViewModel(application){
             _events.tryEmit(settings.temporaryClosureMessage)
             return@launch
         }
-        AppContainer.cart.add(product,qty)
-        _events.tryEmit("${product.name} added to your cart")
+        try {
+            AppContainer.cart.add(product,qty)
+            _events.tryEmit("${product.name} added to your cart")
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (invalid: IllegalArgumentException) {
+            _events.tryEmit(invalid.message ?: "Unable to add this item.")
+        } catch (_: Exception) {
+            _events.tryEmit("Unable to save your cart. Please try again.")
+        }
     }
     fun change(id:String,delta:Int)=viewModelScope.launch{
-        runCatching { AppContainer.cart.change(id,delta) }.onFailure { _events.tryEmit("Unable to update your cart.") }
+        try {
+            AppContainer.cart.change(id,delta)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (invalid: IllegalArgumentException) {
+            _events.tryEmit(invalid.message ?: "Unable to update your cart.")
+        } catch (_: Exception) {
+            _events.tryEmit("Unable to update your cart.")
+        }
     }
     fun remove(id:String)=viewModelScope.launch{
         runCatching { AppContainer.cart.remove(id) }.onFailure { _events.tryEmit("Unable to remove that item.") }
     }
     fun place(fulfilment: FulfilmentType, paymentMethod: PaymentMethod, deliveryAddress: String = "", deliveryLatitude: Double? = null, deliveryLongitude: Double? = null, timingType: OrderTimingType = OrderTimingType.ASAP, scheduledStartAt: Long? = null, promotionId: String? = null, onResult: (Result<CustomerOrder>) -> Unit) = viewModelScope.launch {
         val s = _state.value
+        if (!s.isOnline) {
+            onResult(Result.failure(IllegalStateException("Reconnect to place your order. Your cart is still saved.")))
+            return@launch
+        }
+        if (paymentMethod !in availablePaymentMethods(s.settings, fulfilment)) {
+            onResult(Result.failure(IllegalStateException("Choose an available payment method for your fulfilment option.")))
+            return@launch
+        }
         if (!s.settings.acceptingOrders) {
             onResult(Result.failure(IllegalStateException(s.settings.temporaryClosureMessage)))
             return@launch
         }
         if (timingType == OrderTimingType.SCHEDULED && scheduledStartAt == null) {
             onResult(Result.failure(IllegalStateException("Choose a scheduled time.")))
+            return@launch
+        }
+        if (timingType == OrderTimingType.SCHEDULED && scheduledStartAt != null && scheduledStartAt <= System.currentTimeMillis()) {
+            onResult(Result.failure(IllegalStateException("That time has passed. Go back and reopen checkout to choose a new time.")))
             return@launch
         }
         if (timingType == OrderTimingType.SCHEDULED && !s.settings.scheduledOrdersEnabled) {
@@ -335,8 +385,17 @@ class AppViewModel(application: Application): AndroidViewModel(application){
             onResult(Result.failure(IllegalStateException("One or more products are pickup-only."))); return@launch
         }
         val fee = if (fulfilment == FulfilmentType.DELIVERY) s.deliveryQuote.fee else 0
-        val r = AppContainer.orders.place(s.cart, fulfilment, fee, paymentMethod, deliveryAddress, deliveryLatitude, deliveryLongitude, timingType, scheduledStartAt, promotionId)
-        if (r.isSuccess) AppContainer.cart.clear()
+        val r = try {
+            AppContainer.orders.place(s.cart, fulfilment, fee, paymentMethod, deliveryAddress, deliveryLatitude, deliveryLongitude, timingType, scheduledStartAt, promotionId)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            Result.failure(IllegalStateException("Order status could not be confirmed. Check Orders before trying again."))
+        }
+        val cartCleared = clearCartAfterOrder(r) { AppContainer.cart.clear() }
+        if (!cartCleared) {
+            _events.tryEmit("Order placed, but your cart could not be cleared. Check Orders before ordering again.")
+        }
         onResult(r)
     }
 

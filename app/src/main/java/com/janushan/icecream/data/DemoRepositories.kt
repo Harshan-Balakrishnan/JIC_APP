@@ -185,7 +185,12 @@ class DemoSettingsRepository(context: Context) : SettingsRepository {
             scheduledOrdersEnabled = prefs.getBoolean("scheduledOrdersEnabled", true),
             scheduleLeadMinutes = prefs.getInt("scheduleLeadMinutes", 45),
             scheduleHorizonDays = prefs.getInt("scheduleHorizonDays", 7),
-            maxScheduledOrdersPerSlot = prefs.getInt("maxScheduledOrdersPerSlot", 8)
+            maxScheduledOrdersPerSlot = prefs.getInt("maxScheduledOrdersPerSlot", 8),
+            festivalEnabled = prefs.getBoolean("festivalEnabled", false),
+            festivalAutoFixed = prefs.getBoolean("festivalAutoFixed", false),
+            festivalTheme = prefs.getString("festivalTheme", null) ?: "",
+            festivalStartDate = prefs.getString("festivalStartDate", null) ?: "",
+            festivalEndDate = prefs.getString("festivalEndDate", null) ?: ""
         )
     }
 
@@ -216,6 +221,11 @@ class DemoSettingsRepository(context: Context) : SettingsRepository {
             .putString("mascotSuccessImageUrl", v.mascotSuccessImageUrl)
             .putString("mascotProfileImageUrl", v.mascotProfileImageUrl)
             .putString("mascotAdminImageUrl", v.mascotAdminImageUrl)
+            .putBoolean("festivalEnabled", v.festivalEnabled)
+            .putBoolean("festivalAutoFixed", v.festivalAutoFixed)
+            .putString("festivalTheme", v.festivalTheme)
+            .putString("festivalStartDate", v.festivalStartDate)
+            .putString("festivalEndDate", v.festivalEndDate)
             .putBoolean("deliveryEnabled", v.deliveryEnabled)
             .putBoolean("pickupEnabled", v.pickupEnabled)
             .putInt("deliveryFee", v.deliveryFee)
@@ -268,20 +278,16 @@ class DataStoreCartRepository(context: Context) : CartRepository {
             }
 
     override suspend fun add(product: Product, quantity: Int) {
-        if (!product.isPurchasable || quantity <= 0) return
         store.edit { preferences ->
             val current = decode(preferences[CART_JSON_KEY].orEmpty()).toMutableList()
+            validateCartIncrease(product, current, quantity)
             val key = cartKey(product)
             val index = current.indexOfFirst { it.cartKey == key }
             if (index >= 0) {
                 val old = current[index]
-                val requested = old.quantity + quantity
-                val cap = if (product.stockManaged) product.stockQuantity else Int.MAX_VALUE
-                current[index] = old.copy(quantity = requested.coerceAtMost(cap.coerceAtLeast(0)))
+                current[index] = old.copy(product = product, quantity = old.quantity + quantity)
             } else {
-                val cap = if (product.stockManaged) product.stockQuantity else quantity
-                val safeQty = quantity.coerceAtMost(cap.coerceAtLeast(0))
-                if (safeQty > 0) current += CartItem(product = product, quantity = safeQty, cartKey = key)
+                current += CartItem(product = product, quantity = quantity, cartKey = key)
             }
             preferences[CART_JSON_KEY] = encode(current)
         }
@@ -294,10 +300,10 @@ class DataStoreCartRepository(context: Context) : CartRepository {
             val index = current.indexOfFirst { it.cartKey == id }
             if (index < 0) return@edit
             val item = current[index]
-            val updated = item.quantity + delta
-            val capped = if (item.product.stockManaged) updated.coerceAtMost(item.product.stockQuantity) else updated
-            if (capped <= 0) current.removeAt(index)
-            else current[index] = item.copy(quantity = capped)
+            if (delta > 0) validateCartIncrease(item.product, current, delta)
+            val updated = item.quantity.toLong() + delta.toLong()
+            if (updated <= 0) current.removeAt(index)
+            else current[index] = item.copy(quantity = updated.toInt())
             preferences[CART_JSON_KEY] = encode(current)
         }
     }
@@ -327,6 +333,7 @@ class DataStoreCartRepository(context: Context) : CartRepository {
                 .put("imageUrl", item.product.imageUrl)
                 .put("flavour", item.product.flavour)
                 .put("category", item.product.category)
+                .put("deliveryAvailable", item.product.deliveryAvailable)
                 .put("stockManaged", item.product.stockManaged)
                 .put("stockQuantity", item.product.stockQuantity)
                 .put("lowStockThreshold", item.product.lowStockThreshold)
@@ -357,6 +364,7 @@ class DataStoreCartRepository(context: Context) : CartRepository {
                                 imageUrl = o.optString("imageUrl"),
                                 flavour = o.optString("flavour"),
                                 category = o.optString("category"),
+                                deliveryAvailable = o.optBoolean("deliveryAvailable", false),
                                 stockManaged = o.optBoolean("stockManaged", false),
                                 stockQuantity = o.optInt("stockQuantity", 0),
                                 lowStockThreshold = o.optInt("lowStockThreshold", 5)

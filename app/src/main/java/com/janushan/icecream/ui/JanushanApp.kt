@@ -2,6 +2,7 @@
 
 package com.janushan.icecream.ui
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.app.DatePickerDialog
@@ -12,6 +13,7 @@ import java.util.Calendar
 import com.janushan.icecream.core.location.LocationHelper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -32,6 +34,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -83,7 +87,12 @@ private fun persistPickedImage(context: android.content.Context, uri: Uri, prefi
     return runCatching {
         val dir = File(context.filesDir, "branding_uploads").apply { mkdirs() }
         val safePrefix = prefix.replace(Regex("[^A-Za-z0-9_-]"), "_")
-        val file = File(dir, "${safePrefix}_${System.currentTimeMillis()}.jpg")
+        val extension = when (context.contentResolver.getType(uri)?.lowercase()) {
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            else -> "jpg"
+        }
+        val file = File(dir, "${safePrefix}_${System.currentTimeMillis()}.$extension")
         context.contentResolver.openInputStream(uri)?.use { input ->
             FileOutputStream(file).use { output -> input.copyTo(output) }
         } ?: return uri.toString()
@@ -102,6 +111,12 @@ private fun formatPromotionWindow(promo: Promotion): String {
 fun JanushanApp(startRoute: String? = null, vm: AppViewModel = viewModel()) {
 
     var showSplash by remember { mutableStateOf(true) }
+    val view = LocalView.current
+    SideEffect {
+        (view.context as? Activity)?.window?.let { window ->
+            WindowInsetsControllerCompat(window, view).isAppearanceLightStatusBars = !showSplash
+        }
+    }
 
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(1050)
@@ -172,44 +187,32 @@ fun JanushanApp(startRoute: String? = null, vm: AppViewModel = viewModel()) {
                         shape = RoundedCornerShape(24.dp),
                         shadowElevation = 16.dp
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
+                        NavigationBar(
+                            containerColor = White,
+                            tonalElevation = 0.dp
                         ) {
-                            tabs.forEach { t ->
-                                val selected = current == t.route
-                                val itemColor = if (selected) RoyalBlue else MidnightNavy.copy(alpha = .56f)
-                                BadgedBox(
-                                    modifier = Modifier.weight(1f),
-                                    badge = {
-                                        val count = state.cart.sumOf { it.quantity }
-                                        if (t.route == "home" && count > 0) Badge { Text(count.toString()) }
-                                    }
-                                ) {
-                                    Surface(
-                                        modifier = Modifier
-                                            .padding(horizontal = 3.dp)
-                                            .clickable {
-                                                nav.navigate(t.route) {
-                                                    launchSingleTop = true
-                                                    popUpTo("home") { saveState = true }
-                                                    restoreState = true
-                                                }
-                                            },
-                                        color = if (selected) MilkSoft else Color.Transparent,
-                                        shape = RoundedCornerShape(19.dp)
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                                        ) {
-                                            Icon(t.icon, contentDescription = t.label, tint = itemColor, modifier = Modifier.size(19.dp))
-                                            Text(t.label, color = itemColor, fontSize = 7.5.sp, fontWeight = if (selected) FontWeight.Black else FontWeight.Bold, maxLines = 1)
+                            tabs.forEach { tab ->
+                                val selected = current == tab.route
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = {
+                                        nav.navigate(tab.route) {
+                                            launchSingleTop = true
+                                            popUpTo("home") { saveState = true }
+                                            restoreState = true
                                         }
-                                    }
-                                }
+                                    },
+                                    icon = { Icon(tab.icon, contentDescription = null) },
+                                    label = { Text(tab.label, maxLines = 1) },
+                                    alwaysShowLabel = true,
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = RoyalBlue,
+                                        selectedTextColor = RoyalBlue,
+                                        indicatorColor = MilkSoft,
+                                        unselectedIconColor = MidnightNavy.copy(alpha = .72f),
+                                        unselectedTextColor = MidnightNavy.copy(alpha = .72f)
+                                    )
+                                )
                             }
                         }
                     }
@@ -468,7 +471,6 @@ private fun SplashScreen(settings: AppSettings = AppSettings()) {
         Column(Modifier.align(Alignment.Center).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(250.dp), contentAlignment = Alignment.Center) {
                 JanushanLogo(Modifier.size(236.dp).scale(logoScale), settings.logoImageUrl)
-                Image(painterResource(R.drawable.mascot_peek), "JANU", Modifier.size(92.dp).align(Alignment.BottomEnd).offset(x = 18.dp, y = 12.dp))
             }
             Text("JANUSHAN", color = White, fontSize = 29.sp, fontWeight = FontWeight.Black, letterSpacing = 2.2.sp)
             Text("ICE CREAM", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
@@ -1412,17 +1414,9 @@ fun ExploreScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Menu", color = Color(0xFF111827), fontSize = 32.sp, fontWeight = FontWeight.Black)
-                        Text("Choose something cold, creamy and happy.", color = Color(0xFF6B7280), fontSize = 12.sp)
-                    }
-                    JicMascot(
-                        state.settings.mascotMenuImageUrl,
-                        R.drawable.mascot_scoop,
-                        "JANU menu mascot",
-                        Modifier.size(66.dp)
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Explore the menu", color = Color(0xFF111827), fontSize = 27.sp, fontWeight = FontWeight.Black)
+                    Text("Find your next favourite scoop.", color = Color(0xFF6B7280), fontSize = 12.sp)
                 }
             }
             item {
@@ -1434,7 +1428,7 @@ fun ExploreScreen(
                     shape = RoundedCornerShape(18.dp),
                     placeholder = { Text("Search ice cream, flavour or category…", color = Color(0xFF6B7280), fontSize = 13.sp) },
                     leadingIcon = { Icon(Icons.Default.Search, null, tint = RoyalBlue) },
-                    trailingIcon = { if (state.query.isNotBlank()) IconButton(onClick = { vm.search("") }) { Icon(Icons.Default.Close, null) } },
+                    trailingIcon = { if (state.query.isNotBlank()) IconButton(onClick = { vm.search("") }) { Icon(Icons.Default.Close, "Clear search") } },
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = White,
                         unfocusedContainerColor = White,
@@ -1475,6 +1469,10 @@ fun ExploreScreen(
                             Spacer(Modifier.height(8.dp))
                             Text("No scoops found", color = Color(0xFF111827), fontSize = 19.sp, fontWeight = FontWeight.Black)
                             Text("Try another flavour or category.", color = Color(0xFF6B7280), fontSize = 11.sp)
+                            Spacer(Modifier.height(8.dp))
+                            TextButton(onClick = { vm.search(""); selectedCategory = null }) {
+                                Text("Clear filters", color = RoyalBlue, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
@@ -1491,7 +1489,7 @@ fun ExploreScreen(
                                     state.favouriteIds.contains(product.id),
                                     { vm.toggleFavourite(product.id) },
                                     { onProduct(product.id) },
-                                    { vm.add(product) }
+                                    { if (product.flavourRequired) onProduct(product.id) else vm.add(product) }
                                 )
                             }
                         }
@@ -1630,6 +1628,8 @@ fun ProductDetailsScreen(
     val maxQty = if (product.stockManaged) product.stockQuantity.coerceAtLeast(0) else 99
     var qty by remember(product.id, maxQty) { mutableIntStateOf(if (maxQty > 0) 1 else 0) }
     var flavour by remember(product.id) { mutableStateOf(product.flavourOptions.firstOrNull() ?: product.flavour) }
+    val flavourReady = !product.flavourRequired || (product.flavourOptions.isNotEmpty() && flavour in product.flavourOptions)
+    val favouriteScale by animateFloatAsState(if (fav) 1.12f else 1f, label = "product favourite")
 
     Scaffold(
         containerColor = Color(0xFFF6F8FC),
@@ -1641,28 +1641,37 @@ fun ProductDetailsScreen(
             )
         },
         bottomBar = {
-            Surface(color = White, shadowElevation = 14.dp) {
-                Row(Modifier.navigationBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { if (qty > 1) qty-- }, enabled = qty > 1) { Icon(Icons.Default.Remove, null, tint = RoyalBlue) }
-                        Text(qty.toString(), color = Color(0xFF111827), fontSize = 16.sp, fontWeight = FontWeight.Black)
-                        IconButton(onClick = { if (qty < maxQty) qty++ }, enabled = qty < maxQty) { Icon(Icons.Default.Add, null, tint = RoyalBlue) }
+            Surface(color = White, shadowElevation = 4.dp) {
+                Row(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = Color(0xFFF3F6FC), shape = RoundedCornerShape(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val quantityColors = IconButtonDefaults.iconButtonColors(contentColor = RoyalBlue, disabledContentColor = Color(0xFF9AA6BA))
+                            IconButton(onClick = { if (qty > 1) qty-- }, enabled = qty > 1, colors = quantityColors) { Icon(Icons.Default.Remove, "Decrease quantity") }
+                            Text(qty.toString(), color = Color(0xFF111827), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            IconButton(onClick = { if (qty < maxQty) qty++ }, enabled = qty < maxQty && product.isPurchasable, colors = quantityColors) { Icon(Icons.Default.Add, "Increase quantity") }
+                        }
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(10.dp))
                     Button(
                         onClick = { vm.add(product.copy(flavour = flavour), qty) },
-                        enabled = product.isPurchasable && qty > 0,
+                        enabled = product.isPurchasable && qty > 0 && flavourReady,
                         modifier = Modifier.weight(1f).height(50.dp),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue, disabledContainerColor = Color(0xFFDCE5F5))
-                    ) { Text("Add • Rs. ${product.price * qty}", fontWeight = FontWeight.Black) }
+                    ) {
+                        Text(
+                            if (!product.isPurchasable) "Unavailable" else if (!flavourReady) "Flavour unavailable" else "Add • Rs. ${product.price * qty}",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
     ) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 22.dp)) {
             item {
-                Box(Modifier.fillMaxWidth().height(310.dp).clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))) {
+                Box(Modifier.fillMaxWidth().height(265.dp).clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))) {
                     ProductImage(display, Modifier.fillMaxSize())
                     Surface(Modifier.align(Alignment.TopStart).padding(14.dp), color = White.copy(alpha = .92f), shape = RoundedCornerShape(50.dp)) {
                         Text(if (product.featured) "SIGNATURE" else if (product.popular) "POPULAR" else "JANUSHAN", color = RoyalBlue, fontSize = 8.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
@@ -1670,22 +1679,25 @@ fun ProductDetailsScreen(
                 }
             }
             item {
-                Surface(color = White, shape = RoundedCornerShape(26.dp), shadowElevation = 3.dp, modifier = Modifier.padding(horizontal = 16.dp)) {
-                    Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Surface(color = White, shape = RoundedCornerShape(22.dp), shadowElevation = 1.dp, modifier = Modifier.padding(horizontal = 16.dp)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(display.name, color = Color(0xFF111827), fontSize = 26.sp, fontWeight = FontWeight.Black)
                                 Text(listOf(display.flavour, display.category).filter { it.isNotBlank() }.joinToString(" • "), color = Color(0xFF6B7280), fontSize = 10.sp)
                             }
                             IconButton(onClick = { vm.toggleFavourite(product.id) }) {
-                                Icon(if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = if (fav) BrandRed else RoyalBlue)
+                                Icon(if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, if (fav) "Remove from favourites" else "Add to favourites", tint = if (fav) BrandRed else RoyalBlue, modifier = Modifier.scale(favouriteScale))
                             }
                         }
                         Text("Rs. ${display.price}", color = RoyalBlue, fontSize = 24.sp, fontWeight = FontWeight.Black)
                         Surface(color = if (product.isPurchasable) Color(0xFFE7F7ED) else Color(0xFFFFE8EA), shape = RoundedCornerShape(50.dp)) {
-                            Text(if (product.previewOnly) "ERP preview • confirm with JIC" else if (product.isPurchasable) "Available now" else if (product.stockManaged && product.stockQuantity <= 0) "Sold out" else "Currently unavailable", color = if (product.isPurchasable) Color(0xFF168A4C) else BrandRed, fontSize = 8.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                            Text(if (product.previewOnly) "ERP preview • confirm with JIC" else if (product.isPurchasable) "Available" else if (product.stockManaged && product.stockQuantity <= 0) "Sold out" else "Currently unavailable", color = if (product.isPurchasable) Color(0xFF168A4C) else BrandRed, fontSize = 8.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
                         }
                         Text(display.description.ifBlank { "A Janushan favourite made for a sweet moment." }, color = Color(0xFF4B5563), fontSize = 11.sp, lineHeight = 17.sp)
+                        if (product.flavourRequired && product.flavourOptions.isEmpty()) {
+                            Text("Flavour choices are unavailable. Please contact the shop.", color = BrandRed, fontSize = 12.sp)
+                        }
                         if (product.flavourOptions.isNotEmpty()) {
                             Text("Choose your flavour", color = Color(0xFF111827), fontSize = 12.sp, fontWeight = FontWeight.Black)
                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1731,7 +1743,7 @@ fun CartScreen(
         containerColor = Color(0xFFF6F8FC),
         topBar = {
             TopAppBar(
-                title = { Column { Text("Your Cart", color = Color(0xFF111827), fontWeight = FontWeight.Black); if (state.cart.isNotEmpty()) Text("${state.cart.sumOf { it.quantity }} items", color = Color(0xFF6B7280), fontSize = 10.sp) } },
+                title = { Column { Text("Your Cart", color = Color(0xFF111827), fontWeight = FontWeight.Black); if (state.cart.isNotEmpty()) Text("${state.cart.sumOf { it.quantity }} ${if (state.cart.sumOf { it.quantity } == 1) "item" else "items"}", color = Color(0xFF6B7280), fontSize = 10.sp) } },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null, tint = Color(0xFF111827)) } },
                 actions = { if (state.cart.isNotEmpty()) TextButton(onClick = { showClear = true }) { Text("Clear", color = BrandRed, fontWeight = FontWeight.Black) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFFF6F8FC))
@@ -1781,11 +1793,11 @@ fun CartScreen(
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = { vm.change(item.cartKey, -1) }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Remove, null, modifier = Modifier.size(16.dp), tint = RoyalBlue) }
+                                    IconButton(onClick = { vm.change(item.cartKey, -1) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Remove, "Decrease quantity of ${item.product.name}", modifier = Modifier.size(16.dp), tint = RoyalBlue) }
                                     Text(item.quantity.toString(), color = Color(0xFF111827), fontSize = 12.sp, fontWeight = FontWeight.Black)
-                                    IconButton(onClick = { vm.change(item.cartKey, 1) }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp), tint = RoyalBlue) }
+                                    IconButton(onClick = { vm.change(item.cartKey, 1) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Add, "Increase quantity of ${item.product.name}", modifier = Modifier.size(16.dp), tint = RoyalBlue) }
                                 }
-                                IconButton(onClick = { vm.remove(item.cartKey) }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.DeleteOutline, null, tint = BrandRed, modifier = Modifier.size(18.dp)) }
+                                IconButton(onClick = { vm.remove(item.cartKey) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.DeleteOutline, "Remove ${item.product.name} from cart", tint = BrandRed, modifier = Modifier.size(18.dp)) }
                             }
                         }
                     }
@@ -1806,9 +1818,9 @@ fun CheckoutScreen(
     val checkoutMuted = Color(0xFFE2E8F5)
     val checkoutBody = Color(0xFF18233A)
     val checkoutChipColors = FilterChipDefaults.filterChipColors(
-        selectedContainerColor = Gold,
-        selectedLabelColor = Ink,
-        selectedLeadingIconColor = Ink,
+        selectedContainerColor = Color(0xFFE9EFFF),
+        selectedLabelColor = RoyalBlue,
+        selectedLeadingIconColor = RoyalBlue,
         containerColor = White,
         labelColor = checkoutBody,
         iconColor = RoyalBlue,
@@ -1818,17 +1830,13 @@ fun CheckoutScreen(
     val scope = rememberCoroutineScope()
     val deliveryBlockedByProduct = state.cart.any { !it.product.deliveryAvailable }
     val deliveryAllowed = state.settings.deliveryEnabled && !deliveryBlockedByProduct
-    // Only gateways actually wired to a provider are offered as selectable methods.
-    // Card/online flags remain in admin settings for future integration, but exposing
-    // dead buttons in checkout is confusing and leads to failed orders.
-    val paymentOptions = buildList {
-        if (state.settings.cashOnPickup && state.settings.pickupEnabled) add(PaymentMethod.CASH_ON_PICKUP)
-        if (state.settings.cashOnDelivery && state.settings.deliveryEnabled) add(PaymentMethod.CASH_ON_DELIVERY)
-        if (state.settings.bankTransfer) add(PaymentMethod.BANK_TRANSFER)
-    }
     var fulfilment by remember(deliveryAllowed, state.settings.pickupEnabled) {
-        mutableStateOf(if (deliveryAllowed) FulfilmentType.DELIVERY else FulfilmentType.PICKUP)
+        mutableStateOf(if (state.settings.pickupEnabled) FulfilmentType.PICKUP else FulfilmentType.DELIVERY)
     }
+    val pickupIconScale by animateFloatAsState(if (fulfilment == FulfilmentType.PICKUP) 1.08f else 1f, label = "pickup selection")
+    val deliveryIconScale by animateFloatAsState(if (fulfilment == FulfilmentType.DELIVERY) 1.08f else 1f, label = "delivery selection")
+    // Only configured methods compatible with the selected fulfilment are shown.
+    val paymentOptions = availablePaymentMethods(state.settings, fulfilment)
     var paymentMethod by remember(paymentOptions, fulfilment) { mutableStateOf(
         if (fulfilment == FulfilmentType.DELIVERY && paymentOptions.contains(PaymentMethod.CASH_ON_DELIVERY)) PaymentMethod.CASH_ON_DELIVERY
         else paymentOptions.firstOrNull() ?: PaymentMethod.CASH_ON_PICKUP
@@ -1873,7 +1881,7 @@ fun CheckoutScreen(
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             receiptUri = uri.toString()
-            receiptMessage = "Receipt selected. OCR security check will run before submission."
+            receiptMessage = "Receipt selected. The shop will review the payment after submission."
         }
     }
 
@@ -1896,7 +1904,7 @@ fun CheckoutScreen(
         FulfilmentType.PICKUP -> state.settings.pickupEnabled
         FulfilmentType.DELIVERY -> deliveryAllowed && state.deliveryQuote.available
     }
-    val canPlace = !BuildConfig.USE_ERP_PREVIEW && state.cart.isNotEmpty() &&
+    val canPlace = !BuildConfig.USE_ERP_PREVIEW && !BuildConfig.USE_ERP_API_PREVIEW && state.isOnline && state.settings.acceptingOrders && state.cart.isNotEmpty() &&
         paymentOptions.isNotEmpty() &&
         fulfilmentAvailable &&
         !(state.settings.minimumOrder > 0 && subtotal < state.settings.minimumOrder) &&
@@ -1905,12 +1913,15 @@ fun CheckoutScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Checkout") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) } })
+            TopAppBar(title = { Text("Checkout") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") } })
         },
         bottomBar = {
             if (createdOrder == null) Surface(color = Navy, contentColor = White) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if(BuildConfig.USE_ERP_PREVIEW) Text("ERP catalogue preview is read-only. Contact Janushan to confirm stock and your order.", color = Gold, fontWeight = FontWeight.Bold)
+                    if(BuildConfig.USE_ERP_PREVIEW || BuildConfig.USE_ERP_API_PREVIEW) Text("ERP catalogue preview is read-only. Contact Janushan to confirm stock and your order.", color = Gold, fontWeight = FontWeight.Bold)
+                    if (!state.isOnline) Text("You are offline. Reconnect to place your order; your cart is saved.", color = White, fontSize = 13.sp)
+                    else if (!state.settings.acceptingOrders) Text(state.settings.temporaryClosureMessage, color = White, fontSize = 13.sp)
+                    else if (fulfilment == FulfilmentType.DELIVERY && !state.deliveryQuote.available) Text("Choose your location to confirm delivery availability and fee.", color = White, fontSize = 13.sp)
                     Row { Text("Total", Modifier.weight(1f)); Text("Rs. $total", fontSize = 22.sp, fontWeight = FontWeight.Black) }
                     JanushanPrimaryButton(
                         if (loading) "Securing your order…" else "Place Order • Rs. $total",
@@ -1932,7 +1943,7 @@ fun CheckoutScreen(
         }
     ) { pad ->
         LazyColumn(
-            Modifier.fillMaxSize().background(MidnightNavy).padding(pad),
+            Modifier.fillMaxSize().background(JicBackground).padding(pad),
             contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             createdOrder?.let { submittedOrder ->
@@ -1969,34 +1980,30 @@ fun CheckoutScreen(
 
             if (createdOrder == null) {
                 item {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 88.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Checkout", color = White, fontSize = 28.sp, fontWeight = FontWeight.Black)
-                            Text("A clear final check before your scoop leaves us.", color = White.copy(alpha = .78f), fontSize = 11.sp)
-                        }
-                        JicMascot(state.settings.mascotCheckoutImageUrl, R.drawable.mascot_thumbs, "JANU checkout mascot", Modifier.size(92.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("How would you like your order?", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                        Text("Choose pickup or delivery, then review your details.", color = TextSecondary, fontSize = 13.sp)
                     }
-                    Text("How should we get it to you?", color = White, fontSize = 23.sp, fontWeight = FontWeight.Black)
                 }
             if (deliveryBlockedByProduct) item {
-                Surface(color = Gold.copy(alpha = .12f), shape = RoundedCornerShape(18.dp)) {
+                Surface(color = MilkSoft, shape = RoundedCornerShape(18.dp)) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Info, null, tint = Gold); Spacer(Modifier.width(8.dp)); Text("Delivery is hidden because your cart contains a pickup-only product. You can still place the order for store pickup.", color = Gold, fontSize = 12.sp)
+                        Icon(Icons.Default.Info, null, tint = RoyalBlue); Spacer(Modifier.width(8.dp)); Text("Delivery is unavailable for one or more items. Choose pickup if available.", color = Ink, fontSize = 12.sp)
                     }
                 }
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    if (state.settings.pickupEnabled) FilterChip(selected = fulfilment == FulfilmentType.PICKUP, onClick = { fulfilment = FulfilmentType.PICKUP }, label = { Text("Store Pickup") }, leadingIcon = { Icon(Icons.Default.Storefront, null) }, colors = checkoutChipColors)
-                    if (deliveryAllowed) FilterChip(selected = fulfilment == FulfilmentType.DELIVERY, onClick = { fulfilment = FulfilmentType.DELIVERY }, label = { Text("Delivery") }, leadingIcon = { Icon(Icons.Default.LocalShipping, null) }, colors = checkoutChipColors)
+                    if (state.settings.pickupEnabled) FilterChip(selected = fulfilment == FulfilmentType.PICKUP, onClick = { fulfilment = FulfilmentType.PICKUP }, label = { Text("Store Pickup") }, leadingIcon = { Icon(Icons.Default.Storefront, null, modifier = Modifier.scale(pickupIconScale)) }, colors = checkoutChipColors)
+                    if (deliveryAllowed) FilterChip(selected = fulfilment == FulfilmentType.DELIVERY, onClick = { fulfilment = FulfilmentType.DELIVERY }, label = { Text("Delivery") }, leadingIcon = { Icon(Icons.Default.LocalShipping, null, modifier = Modifier.scale(deliveryIconScale)) }, colors = checkoutChipColors)
                 }
             }
             item {
-                Surface(color = White, shape = RoundedCornerShape(22.dp)) {
+                Surface(color = White, shape = RoundedCornerShape(22.dp), modifier = Modifier.animateContentSize()) {
                     Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("WHEN SHOULD WE PREPARE IT?", color = Gold, fontWeight = FontWeight.Black, fontSize = 10.sp)
+                                Text("WHEN SHOULD WE PREPARE IT?", color = RoyalBlue, fontWeight = FontWeight.Black, fontSize = 10.sp)
                                 Text("Choose now or reserve a time", fontWeight = FontWeight.Bold)
                             }
                             Icon(Icons.Default.Schedule, contentDescription = null, tint = Gold)
@@ -2021,7 +2028,7 @@ fun CheckoutScreen(
                             )
                         }
                         if (timingType == OrderTimingType.SCHEDULED) {
-                            Text("Reserve a preparation slot. Your order is still confirmed by Janushan before preparation starts.", color = checkoutMuted, fontSize = 11.sp)
+                            Text("Reserve a preparation slot. Your order is still confirmed by Janushan before preparation starts.", color = checkoutBody.copy(alpha = .75f), fontSize = 11.sp)
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                 items(scheduleSlots, key = { it.startAt }) { slot ->
                                     FilterChip(
@@ -2034,7 +2041,7 @@ fun CheckoutScreen(
                                 }
                             }
                         } else if (!state.settings.scheduledOrdersEnabled) {
-                            Text("Scheduled ordering is currently paused by the business.", color = checkoutMuted, fontSize = 11.sp)
+                            Text("Scheduled ordering is currently paused by the business.", color = checkoutBody.copy(alpha = .75f), fontSize = 11.sp)
                         }
                     }
                 }
@@ -2045,9 +2052,9 @@ fun CheckoutScreen(
                         Text("Smart Delivery", color = RoyalBlue, fontWeight = FontWeight.Black, fontSize = 11.sp)
                         Text("Your fee is calculated from the store to your current location.", fontWeight = FontWeight.Bold)
                         OutlinedButton(onClick = { permissionLauncher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = RoyalBlue)) { Icon(Icons.Default.MyLocation, null); Spacer(Modifier.width(8.dp)); Text("Use My Current Location") }
-                        if (deliveryAddress.isNotBlank()) Text(deliveryAddress, color = checkoutMuted, fontSize = 12.sp)
-                        if (locationMessage.isNotBlank()) Text(locationMessage, color = checkoutMuted, fontSize = 11.sp)
-                        if (state.deliveryQuote.available) Text("${state.deliveryQuote.message} • Rs. ${state.deliveryQuote.fee}", color = Gold, fontWeight = FontWeight.Bold)
+                        if (deliveryAddress.isNotBlank()) Text(deliveryAddress, color = checkoutBody.copy(alpha = .75f), fontSize = 12.sp)
+                        if (locationMessage.isNotBlank()) Text(locationMessage, color = checkoutBody.copy(alpha = .75f), fontSize = 11.sp)
+                        if (state.deliveryQuote.available) Text("${state.deliveryQuote.message} • Rs. ${state.deliveryQuote.fee}", color = RoyalBlue, fontWeight = FontWeight.Bold)
                         else if (deliveryLocation != null) Text(state.deliveryQuote.message, color = BrandRed, fontSize = 12.sp)
                     }
                 }
@@ -2090,6 +2097,7 @@ fun CheckoutScreen(
                 Surface(color = White, shape = RoundedCornerShape(22.dp)) {
                     Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Payment", color = RoyalBlue, fontWeight = FontWeight.Black, fontSize = 11.sp)
+                        if (paymentOptions.isEmpty()) Text("No payment method is available for this option. Please contact the shop.", color = BrandRed)
                         paymentOptions.forEach { method ->
                             FilterChip(
                                 selected = paymentMethod == method,
@@ -2101,17 +2109,17 @@ fun CheckoutScreen(
                         }
                         if (state.settings.cardPayment || state.settings.onlinePayment) {
                             Text(
-                                "Card and online gateway payments are not connected yet. Cash and bank transfer are available.",
-                                color = checkoutMuted,
+                                "Card and online gateway payments are not connected yet. Choose an available option above.",
+                                color = checkoutBody.copy(alpha = .75f),
                                 fontSize = 11.sp
                             )
                         }
                         if (paymentMethod == PaymentMethod.BANK_TRANSFER) {
                             Text("Transfer to: ${state.settings.bankName.ifBlank { "Bank account configured by Janushan" }}", fontWeight = FontWeight.Bold)
-                            if (state.settings.bankAccountName.isNotBlank()) Text("Account name: ${state.settings.bankAccountName}", color = checkoutMuted)
-                            if (state.settings.bankAccountNumber.isNotBlank()) Text("Account: ${state.settings.bankAccountNumber}", color = checkoutMuted)
-                            if (state.settings.bankBranch.isNotBlank()) Text("Branch: ${state.settings.bankBranch}", color = checkoutMuted)
-                            if (state.settings.bankInstructions.isNotBlank()) Text(state.settings.bankInstructions, color = checkoutMuted, fontSize = 12.sp)
+                            if (state.settings.bankAccountName.isNotBlank()) Text("Account name: ${state.settings.bankAccountName}", color = checkoutBody.copy(alpha = .75f))
+                            if (state.settings.bankAccountNumber.isNotBlank()) Text("Account: ${state.settings.bankAccountNumber}", color = checkoutBody.copy(alpha = .75f))
+                            if (state.settings.bankBranch.isNotBlank()) Text("Branch: ${state.settings.bankBranch}", color = checkoutBody.copy(alpha = .75f))
+                            if (state.settings.bankInstructions.isNotBlank()) Text(state.settings.bankInstructions, color = checkoutBody.copy(alpha = .75f), fontSize = 12.sp)
                         }
                     }
                 }
@@ -2139,13 +2147,13 @@ fun CheckoutScreen(
                         state.cart.forEach { item -> Row { Text("${item.product.name} × ${item.quantity}", Modifier.weight(1f)); Text("Rs. ${item.product.price * item.quantity}") } }
                         HorizontalDivider(Modifier.padding(vertical = 6.dp))
                         Row { Text("Subtotal", Modifier.weight(1f), color = checkoutBody); Text("Rs. $subtotal", color = checkoutBody) }
-                        if (promotionDiscount > 0) Row { Text("${promotion?.title ?: "Offer"}", Modifier.weight(1f), color = Gold, maxLines = 1); Text("- Rs. $promotionDiscount", color = Gold, fontWeight = FontWeight.Bold) }
-                        if (deliveryFee > 0) Row { Text("Delivery", Modifier.weight(1f), color = checkoutMuted); Text("Rs. $deliveryFee", color = checkoutMuted) }
+                        if (promotionDiscount > 0) Row { Text("${promotion?.title ?: "Offer"}", Modifier.weight(1f), color = RoyalBlue, maxLines = 1); Text("- Rs. $promotionDiscount", color = RoyalBlue, fontWeight = FontWeight.Bold) }
+                        if (deliveryFee > 0) Row { Text("Delivery", Modifier.weight(1f), color = checkoutBody.copy(alpha = .75f)); Text("Rs. $deliveryFee", color = checkoutBody.copy(alpha = .75f)) }
                         Row { Text("Total", Modifier.weight(1f), fontWeight = FontWeight.Bold, color = checkoutBody); Text("Rs. $total", fontWeight = FontWeight.Black, color = RoyalBlue) }
                     }
                 }
             }
-                if (state.settings.minimumOrder > 0 && subtotal < state.settings.minimumOrder) item { Text("Minimum order is Rs. ${state.settings.minimumOrder}.", color = Gold) }
+                if (state.settings.minimumOrder > 0 && subtotal < state.settings.minimumOrder) item { Text("Minimum order is Rs. ${state.settings.minimumOrder}.", color = Ink) }
                 error?.let { message -> if (message.isNotBlank()) item { Text(message, color = BrandRed) } }
             }
         }
@@ -2195,11 +2203,11 @@ fun SuccessScreen(
                     Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF148A4A), modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("ORDER CONFIRMED", color = Color(0xFF148A4A), fontSize = 9.sp, fontWeight = FontWeight.Black)
+                        Text("ORDER PLACED", color = Color(0xFF148A4A), fontSize = 9.sp, fontWeight = FontWeight.Black)
                     }
                 }
-                Text("Your scoop is on the way.", color = Color(0xFF111827), fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
-                Text("Order $number has been received by Janushan.", color = Color(0xFF667085), fontSize = 11.sp, textAlign = TextAlign.Center)
+                Text("Your order has been placed.", color = Color(0xFF111827), fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+                Text("Order $number is awaiting confirmation. Follow its progress in My Orders.", color = Color(0xFF667085), fontSize = 11.sp, textAlign = TextAlign.Center)
                 Button(
                     onClick = onOrders,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -3142,6 +3150,7 @@ fun AdminScreen(
                     snapshot = snapshot,
                     acceptingOrders = state.settings.acceptingOrders,
                     rangeLabel = if (BuildConfig.USE_FIREBASE && state.businessSnapshot != null) "30-day" else "7-day",
+                    analyticsSourceLabel = if (BuildConfig.USE_FIREBASE && state.businessSnapshot != null) "Server report; stock counts from device" else if (BuildConfig.USE_FIREBASE) "Local estimate; server report unavailable" else "Demo data",
                     loading = state.businessAnalyticsLoading,
                     onRefresh = vm::refreshBusinessAnalytics,
                     onAddProduct = {
@@ -3182,7 +3191,7 @@ fun AdminScreen(
             }
 
             item {
-                val activeOrders = state.orders.count { it.status != OrderStatus.CANCELLED }
+                val activeOrders = state.orders.count { it.status != OrderStatus.CANCELLED && it.status != OrderStatus.COMPLETED }
                 val completedOrders = state.orders.count { it.status == OrderStatus.COMPLETED }
                 val salesValue = state.orders.filter { it.status != OrderStatus.CANCELLED }.sumOf { it.total }
                 Surface(color = V10AdminSurface, shape = RoundedCornerShape(24.dp)) {
@@ -3212,7 +3221,7 @@ fun AdminScreen(
                     Surface(color = Navy, shape = RoundedCornerShape(18.dp)) {
                         Text(
                             "No customer orders yet.",
-                            color = Color(0xFF667085),
+                            color = White.copy(alpha = .9f),
                             modifier = Modifier.padding(16.dp)
                         )
                     }
@@ -3678,7 +3687,7 @@ private fun AdminSettingsCard(
                 )
             }
 
-            Surface(color = ElevatedNavy.copy(alpha = .55f), contentColor = White, shape = RoundedCornerShape(18.dp)) {
+            Surface(color = Color(0xFFEAF1FC), contentColor = MidnightNavy, shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -3688,27 +3697,27 @@ private fun AdminSettingsCard(
                         Switch(checked = draft.scheduledOrdersEnabled, onCheckedChange = { draft = draft.copy(scheduledOrdersEnabled = it) })
                     }
                     if (draft.scheduledOrdersEnabled) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = draft.scheduleLeadMinutes.toString(),
                                 onValueChange = { draft = draft.copy(scheduleLeadMinutes = it.filter { c -> c.isDigit() }.toIntOrNull()?.coerceIn(30, 240) ?: 45) },
                                 label = { Text("Lead time (min)") },
                                 singleLine = true,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.fillMaxWidth()
                             )
                             OutlinedTextField(
                                 value = draft.scheduleHorizonDays.toString(),
                                 onValueChange = { draft = draft.copy(scheduleHorizonDays = it.filter { c -> c.isDigit() }.toIntOrNull()?.coerceIn(1, 14) ?: 7) },
                                 label = { Text("Booking window (days)") },
                                 singleLine = true,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.fillMaxWidth()
                             )
                             OutlinedTextField(
                                 value = draft.maxScheduledOrdersPerSlot.toString(),
                                 onValueChange = { draft = draft.copy(maxScheduledOrdersPerSlot = it.filter { c -> c.isDigit() }.toIntOrNull()?.coerceIn(1, 50) ?: 8) },
                                 label = { Text("Orders / slot") },
                                 singleLine = true,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
@@ -3818,8 +3827,30 @@ private fun AdminSettingsCard(
                 }
             }
 
+            if (!BuildConfig.USE_FIREBASE) {
+                HorizontalDivider()
+                Text("Festival themes · demo only", color = RoyalBlue, fontWeight = FontWeight.Black)
+                Text("Saved on this device only. It does not control the website, ERP or live app.", color = TextSecondary, fontSize = 12.sp)
+                AdminToggle("Schedule a festival", draft.festivalEnabled) { draft = draft.copy(festivalEnabled = it) }
+                AdminToggle("Repeat Halloween and Christmas", draft.festivalAutoFixed) { draft = draft.copy(festivalAutoFixed = it) }
+                if (draft.festivalEnabled) {
+                    Text("Choose a festival", fontWeight = FontWeight.Bold)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(festivalGreetings.keys.toList()) { theme ->
+                            FilterChip(selected = draft.festivalTheme == theme, onClick = { draft = draft.copy(festivalTheme = theme) }, label = { Text(festivalGreetings.getValue(theme)) })
+                        }
+                    }
+                    OutlinedTextField(value = draft.festivalStartDate, onValueChange = { draft = draft.copy(festivalStartDate = it.take(10)) }, label = { Text("Festival date · YYYY-MM-DD") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = draft.festivalEndDate, onValueChange = { draft = draft.copy(festivalEndDate = it.take(10)) }, label = { Text("End date · YYYY-MM-DD") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text("The theme starts 7 days before the festival date. Dates use Sri Lanka time; confirm them each year. Scheduled festivals take priority.", color = TextSecondary, fontSize = 12.sp)
+                    festivalScheduleError(draft)?.let { Text(it, color = BrandRed, fontSize = 12.sp) }
+                    if (draft.festivalTheme in festivalGreetings) FestivalDemoBanner(draft.festivalTheme)
+                }
+            }
+
             Button(
                 onClick = { onSave(draft) },
+                enabled = BuildConfig.USE_FIREBASE || festivalScheduleError(draft) == null,
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = White, contentColor = MidnightNavy)
@@ -3837,7 +3868,7 @@ private fun AdminPulseMetric(label: String, value: Any, modifier: Modifier = Mod
     Surface(modifier = modifier, color = Navy.copy(alpha = .96f), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.padding(10.dp)) {
             Text(value.toString(), color = GoldSoft, fontWeight = FontWeight.Black, fontSize = 15.sp, maxLines = 1)
-            Text(label, color = TextSecondary, fontSize = 9.sp)
+            Text(label, color = White.copy(alpha = .9f), fontSize = 9.sp)
         }
     }
 }
@@ -4115,7 +4146,7 @@ private fun AdminMetric(
 
             Text(
                 label,
-                color = TextSecondary,
+                color = White.copy(alpha = .9f),
                 fontSize = 10.sp
             )
 
