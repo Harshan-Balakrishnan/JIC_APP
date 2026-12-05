@@ -39,11 +39,11 @@ fun activeDemoFestival(settings: AppSettings, nowMillis: Long): String? {
     if (settings.festivalEnabled) {
         val start = festivalDate(settings.festivalStartDate) ?: return null
         val end = festivalDate(settings.festivalEndDate) ?: return null
-        if (today >= start && today <= end) return settings.festivalTheme
+        if (today >= start.minusDays(7) && today <= end) return settings.festivalTheme
     }
     if (settings.festivalAutoFixed) {
-        if (today.monthValue == 10 && today.dayOfMonth == 31) return "halloween"
-        if (today.monthValue == 12 && today.dayOfMonth == 25) return "christmas"
+        if (today.monthValue == 10 && today.dayOfMonth in 24..31) return "halloween"
+        if (today.monthValue == 12 && today.dayOfMonth in 18..25) return "christmas"
     }
     return null
 }

@@ -3840,9 +3840,9 @@ private fun AdminSettingsCard(
                             FilterChip(selected = draft.festivalTheme == theme, onClick = { draft = draft.copy(festivalTheme = theme) }, label = { Text(festivalGreetings.getValue(theme)) })
                         }
                     }
-                    OutlinedTextField(value = draft.festivalStartDate, onValueChange = { draft = draft.copy(festivalStartDate = it.take(10)) }, label = { Text("Start date · YYYY-MM-DD") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = draft.festivalStartDate, onValueChange = { draft = draft.copy(festivalStartDate = it.take(10)) }, label = { Text("Festival date · YYYY-MM-DD") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = draft.festivalEndDate, onValueChange = { draft = draft.copy(festivalEndDate = it.take(10)) }, label = { Text("End date · YYYY-MM-DD") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Text("Dates use Sri Lanka time. Confirm dates each year; scheduled festivals take priority.", color = TextSecondary, fontSize = 12.sp)
+                    Text("The theme starts 7 days before the festival date. Dates use Sri Lanka time; confirm them each year. Scheduled festivals take priority.", color = TextSecondary, fontSize = 12.sp)
                     festivalScheduleError(draft)?.let { Text(it, color = BrandRed, fontSize = 12.sp) }
                     if (draft.festivalTheme in festivalGreetings) FestivalDemoBanner(draft.festivalTheme)
                 }
