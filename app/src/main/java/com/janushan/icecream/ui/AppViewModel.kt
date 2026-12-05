@@ -17,6 +17,10 @@ import android.content.Context
 import android.provider.Settings
 import androidx.lifecycle.viewModelScope
 import com.janushan.icecream.data.AppContainer
+import com.janushan.icecream.data.ErpFestivalApiClient
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import com.janushan.icecream.domain.model.*
 import com.janushan.icecream.domain.pricing.CartPricing
 import kotlinx.coroutines.Job
@@ -40,6 +44,7 @@ import kotlinx.coroutines.tasks.await
     val customerDisplayName: String = "Guest",
     val customerIsAnonymous: Boolean = true,
     val settings: AppSettings = AppSettings(),
+    val festivalPublication: FestivalPublication? = null,
     val language: String = "en",
     val deliveryQuote: DeliveryQuote = DeliveryQuote(),
     val isOnline: Boolean = true
@@ -70,6 +75,23 @@ class AppViewModel(application: Application): AndroidViewModel(application){
 
     init {
         authStateListener?.let { FirebaseAuth.getInstance().addAuthStateListener(it) }
+        if (BuildConfig.USE_ERP_API_PREVIEW && !BuildConfig.USE_FIREBASE) {
+            viewModelScope.launch {
+                val client = ErpFestivalApiClient()
+                while (isActive) {
+                    val now = System.currentTimeMillis()
+                    if ((_state.value.festivalPublication?.expiresAtMillis ?: 0L) <= now) {
+                        _state.update { it.copy(festivalPublication = null) }
+                    }
+                    val publication = try { client.fetch() }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { null }
+                    _state.update { it.copy(festivalPublication = publication) }
+                    val remaining = (publication?.expiresAtMillis ?: 0L) - System.currentTimeMillis()
+                    delay(if (remaining > 0L) minOf(60_000L, remaining) else 60_000L)
+                }
+            }
+        }
         viewModelScope.launch {
             networkMonitor.isOnline.collect { online -> _state.update { it.copy(isOnline = online) } }
         }

@@ -699,7 +699,12 @@ fun V8HomeScreen(
             festivalNow = System.currentTimeMillis()
         }
     }
-    val demoFestival = if (!BuildConfig.USE_FIREBASE) activeDemoFestival(state.settings, festivalNow) else null
+    val demoFestival = when {
+        BuildConfig.USE_ERP_API_PREVIEW && !BuildConfig.USE_FIREBASE ->
+            state.festivalPublication?.takeIf { it.expiresAtMillis > System.currentTimeMillis() }?.theme
+        !BuildConfig.USE_FIREBASE -> activeDemoFestival(state.settings, festivalNow)
+        else -> null
+    }
     var announcementDismissed by rememberSaveable(state.settings.announcement) { mutableStateOf(false) }
     val announcementText = when (state.language) {
         "ta" -> state.settings.announcementTa.ifBlank { state.settings.announcement }
