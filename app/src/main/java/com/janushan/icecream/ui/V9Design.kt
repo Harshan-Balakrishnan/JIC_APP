@@ -292,114 +292,136 @@ private fun V10Hero(settings: AppSettings, promotion: Promotion?, onExplore: () 
             .ifEmpty { listOf("") }
     }
     val listState = rememberLazyListState()
-    LaunchedEffect(banners.size) {
-        if (banners.size > 1) {
-            var next = 0
+    val motionEnabled = remember {
+        android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()
+    }
+    val fontScale = androidx.compose.ui.platform.LocalConfiguration.current.fontScale
+    var revealed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { revealed = true }
+    LaunchedEffect(banners.size, motionEnabled) {
+        if (banners.size > 1 && motionEnabled) {
             while (true) {
-                delay(5000)
-                next = (next + 1) % banners.size
-                listState.animateScrollToItem(next)
+                delay(6500)
+                if (!listState.isScrollInProgress) {
+                    listState.animateScrollToItem((listState.firstVisibleItemIndex + 1) % banners.size)
+                }
             }
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(
-            Modifier
-                .fillMaxWidth()
-                .height(230.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .shadow(12.dp, RoundedCornerShape(30.dp))
+            Modifier.fillMaxWidth()
+                .height(if (fontScale >= 1.3f) 380.dp else 310.dp)
+                .shadow(10.dp, RoundedCornerShape(30.dp))
+                .clip(RoundedCornerShape(30.dp))
+                .background(V10BlueDeep)
         ) {
             LazyRow(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                userScrollEnabled = banners.size > 1,
-                horizontalArrangement = Arrangement.spacedBy(0.dp)
+                userScrollEnabled = banners.size > 1
             ) {
                 itemsIndexed(banners, key = { index, value -> "$index-$value" }) { _, imageUrl ->
                     Box(Modifier.width(maxWidth).fillMaxHeight()) {
                         if (imageUrl.isBlank()) {
                             Image(
                                 painter = painterResource(R.drawable.jic_banner),
-                                contentDescription = "Janushan Ice Cream promotion",
+                                contentDescription = null,
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
                             )
                         } else {
                             AsyncImage(
                                 model = imageUrl,
-                                contentDescription = "Janushan Ice Cream promotion",
+                                contentDescription = null,
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
                             )
                         }
-                        Box(
-                            Modifier.fillMaxSize().background(
-                                Brush.horizontalGradient(
-                                    listOf(Color(0xFF00144A).copy(alpha = .93f), Color(0xFF00144A).copy(alpha = .52f), Color.Transparent)
-                                )
+                        Box(Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF00113C).copy(alpha = .20f), Color(0xFF00113C).copy(alpha = .72f), Color(0xFF000E38).copy(alpha = .98f))
                             )
-                        )
+                        ))
+                        Box(Modifier.fillMaxSize().background(
+                            Brush.horizontalGradient(listOf(Color(0xFF00113C).copy(alpha = .44f), Color.Transparent))
+                        ))
                     }
                 }
             }
-            Column(
-                Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 64.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+            Canvas(Modifier.fillMaxSize()) {
+                val unit = size.width
+                drawCircle(Color.White.copy(alpha = .12f), radius = unit * .24f,
+                    center = Offset(size.width * .92f, size.height * .13f), style = Stroke(width = 1.dp.toPx()))
+                drawCircle(V10Gold.copy(alpha = .7f), radius = 3.dp.toPx(),
+                    center = Offset(size.width * .82f, size.height * .16f))
+                drawCircle(Color.White.copy(alpha = .6f), radius = 2.dp.toPx(),
+                    center = Offset(size.width * .91f, size.height * .24f))
+            }
+            Surface(
+                modifier = Modifier.align(Alignment.TopStart).padding(18.dp),
+                shape = RoundedCornerShape(50.dp),
+                color = Color(0xFF001A55).copy(alpha = .86f),
+                border = BorderStroke(1.dp, White.copy(alpha = .35f))
             ) {
-                Surface(color = V10Gold, shape = RoundedCornerShape(50.dp)) {
-                    Row(Modifier.padding(horizontal = 9.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.AutoAwesome, null, tint = V10Ink, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            if ((promotion?.percentage ?: 0) > 0) "${promotion?.percentage ?: 0}% OFF" else "TODAY'S SWEET PICK",
-                            color = V10Ink,
-                            fontSize = 8.sp,
-                            fontWeight = FontWeight.Black
-                        )
-                    }
+                Row(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.AutoAwesome, null, tint = V10Gold, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("JANUSHAN • ICE CREAM", color = White, fontSize = 9.sp, fontWeight = FontWeight.Black)
                 }
-                Text(settings.heroTitle.ifBlank { "Taste the happiness." }, color = White, fontSize = 26.sp, lineHeight = 29.sp, fontWeight = FontWeight.Black, maxLines = 2)
-                Text(settings.heroSubtitle.ifBlank { "Fresh, creamy ice cream made for your best moments." }, color = White.copy(alpha = .92f), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 3)
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Button(
-                        onClick = onExplore,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = White, contentColor = V10Ink),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Icon(Icons.Default.Icecream, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text("Menu", fontSize = 10.sp, fontWeight = FontWeight.Black)
-                    }
-                    if (promotion != null) {
-                        OutlinedButton(
-                            onClick = onOffers,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, White.copy(alpha = .72f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = White),
-                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp)
-                        ) { Text("Offers", fontSize = 10.sp, fontWeight = FontWeight.Black) }
+            }
+            AnimatedVisibility(
+                visible = revealed,
+                modifier = Modifier.align(Alignment.BottomStart),
+                enter = if (motionEnabled) fadeIn(tween(380)) + slideInVertically(tween(380)) { it / 8 }
+                    else androidx.compose.animation.EnterTransition.None
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        settings.heroTitle.ifBlank { "Taste the happiness." },
+                        color = White, fontSize = 29.sp, lineHeight = 32.sp,
+                        fontWeight = FontWeight.Black, maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                    Text(
+                        settings.heroSubtitle.ifBlank { "Fresh, creamy ice cream made for your best moments." },
+                        color = White.copy(alpha = .95f), fontSize = 11.sp, lineHeight = 16.sp, maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(
+                            onClick = onExplore,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = V10Gold, contentColor = V10Ink),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp)
+                        ) {
+                            Text("Explore menu", fontSize = 11.sp, fontWeight = FontWeight.Black)
+                            Spacer(Modifier.width(6.dp))
+                            Icon(Icons.Default.ArrowForward, null, modifier = Modifier.size(16.dp))
+                        }
+                        if (promotion != null) {
+                            TextButton(
+                                onClick = onOffers,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                colors = ButtonDefaults.textButtonColors(contentColor = White)
+                            ) { Text("See offers", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                        }
                     }
                 }
             }
         }
         if (banners.size > 1) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 repeat(banners.size) { index ->
                     val selected = listState.firstVisibleItemIndex == index
-                    Box(
-                        Modifier
-                            .padding(horizontal = 3.dp)
-                            .size(if (selected) 16.dp else 6.dp, 6.dp)
-                            .clip(CircleShape)
-                            .background(if (selected) V10Blue else V10Blue.copy(alpha = .22f))
-                    )
+                    val width by animateFloatAsState(if (selected) 18f else 6f, label = "banner position")
+                    Box(Modifier.padding(horizontal = 3.dp).size(width.dp, 6.dp).clip(CircleShape)
+                        .background(if (selected) V10Blue else V10Blue.copy(alpha = .22f)))
                 }
             }
         }
