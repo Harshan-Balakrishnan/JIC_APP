@@ -428,6 +428,43 @@ private fun V10Hero(settings: AppSettings, promotion: Promotion?, onExplore: () 
     }
 }
 @Composable
+private fun V10Spotlight(product: Product, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) .985f else 1f, spring(stiffness = 650f), label = "spotlight press")
+    val fontScale = androidx.compose.ui.platform.LocalConfiguration.current.fontScale
+    Surface(
+        modifier = Modifier.fillMaxWidth().scale(scale).clickable(
+            interactionSource = interaction, indication = null,
+            role = androidx.compose.ui.semantics.Role.Button,
+            onClickLabel = "View ${product.name}", onClick = onClick
+        ),
+        shape = RoundedCornerShape(26.dp), color = V10BlueDeep, shadowElevation = 3.dp
+    ) {
+        Box(Modifier.fillMaxWidth().height(if (fontScale >= 1.3f) 250.dp else 210.dp)) {
+            ProductImage(product, Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(
+                Brush.horizontalGradient(listOf(Color(0xFF001039).copy(alpha = .98f), Color(0xFF001039).copy(alpha = .82f), Color.Transparent))
+            ))
+            Column(
+                Modifier.align(Alignment.CenterStart).fillMaxWidth(.72f).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("THE JANUSHAN EDIT", color = V10Gold, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                Text(product.name, color = White, fontSize = 22.sp, lineHeight = 25.sp, fontWeight = FontWeight.Black,
+                    maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text("Rs. ${product.price}", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Explore this scoop", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(6.dp))
+                    Icon(Icons.Default.ArrowForward, null, tint = V10Gold, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun V10QuickChoice(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -785,6 +822,10 @@ fun V8HomeScreen(
                 }
             }
 
+            if (featured != null) {
+                item { V10Spotlight(featured.localized(state.language)) { onProduct(featured.id) } }
+            }
+
             if (popular.isNotEmpty()) {
                 item {
                     V10Section("Popular right now", "SEE MENU", onExplore)
@@ -814,29 +855,6 @@ fun V8HomeScreen(
                     V10Section("Your latest order")
                     Spacer(Modifier.height(8.dp))
                     V10LatestOrderCard(latest, { onOrder(latest.id) })
-                }
-            }
-
-            if (featured != null) {
-                item {
-                    V10Section("Signature scoop", "VIEW", { onProduct(featured.id) })
-                    Spacer(Modifier.height(8.dp))
-                    Card(colors = CardDefaults.cardColors(containerColor = V10Card), shape = RoundedCornerShape(26.dp), elevation = CardDefaults.cardElevation(6.dp)) {
-                        Row(Modifier.fillMaxWidth().height(152.dp)) {
-                            ProductImage(featured.localized(state.language), Modifier.width(150.dp).fillMaxHeight())
-                            Column(Modifier.padding(13.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("JANUSHAN SIGNATURE", color = V10Blue, fontSize = 7.sp, fontWeight = FontWeight.Black)
-                                Text(featured.localized(state.language).name, color = V10Ink, fontSize = 18.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                                Text(featured.localized(state.language).description, color = V10Muted, fontSize = 9.sp, maxLines = 3)
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Rs. ${featured.price}", color = V10Blue, fontSize = 16.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-                                    Button(onClick = { onProduct(featured.id) }, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = V10Blue), contentPadding = PaddingValues(horizontal = 9.dp, vertical = 7.dp)) {
-                                        Text("View", fontSize = 9.sp, fontWeight = FontWeight.Black)
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
             }
 
