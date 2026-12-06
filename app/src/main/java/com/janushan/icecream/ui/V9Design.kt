@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -298,6 +299,11 @@ private fun V10Hero(settings: AppSettings, promotion: Promotion?, onExplore: () 
     val fontScale = androidx.compose.ui.platform.LocalConfiguration.current.fontScale
     var revealed by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { revealed = true }
+    val revealProgress by animateFloatAsState(
+        targetValue = if (revealed) 1f else 0f,
+        animationSpec = tween(if (motionEnabled) 380 else 0),
+        label = "hero entrance"
+    )
     LaunchedEffect(banners.size, motionEnabled) {
         if (banners.size > 1 && motionEnabled) {
             while (true) {
@@ -371,14 +377,10 @@ private fun V10Hero(settings: AppSettings, promotion: Promotion?, onExplore: () 
                     Text("JANUSHAN • ICE CREAM", color = White, fontSize = 9.sp, fontWeight = FontWeight.Black)
                 }
             }
-            AnimatedVisibility(
-                visible = revealed,
-                modifier = Modifier.align(Alignment.BottomStart),
-                enter = if (motionEnabled) fadeIn(tween(380)) + slideInVertically(tween(380)) { it / 8 }
-                    else androidx.compose.animation.EnterTransition.None
-            ) {
-                Column(
-                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+            Column(
+                    Modifier.align(Alignment.BottomStart)
+                        .graphicsLayer { alpha = revealProgress; translationY = (1f - revealProgress) * 16.dp.toPx() }
+                        .fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
@@ -413,7 +415,6 @@ private fun V10Hero(settings: AppSettings, promotion: Promotion?, onExplore: () 
                         }
                     }
                 }
-            }
         }
         if (banners.size > 1) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
