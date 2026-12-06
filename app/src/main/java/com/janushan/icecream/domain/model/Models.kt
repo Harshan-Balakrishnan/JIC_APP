@@ -39,6 +39,14 @@ fun Product.localized(language: String): Product = when (language.lowercase()) {
     else -> this
 }
 
+/** Search the original and translated catalogue fields regardless of display language. */
+fun Product.matchesCatalogueQuery(query: String): Boolean {
+    val term = query.trim()
+    if (term.isEmpty()) return true
+    return listOf(name, nameTa, nameSi, flavour, flavourTa, flavourSi, category, categoryTa, categorySi)
+        .any { it.contains(term, ignoreCase = true) }
+}
+
 data class AppSettings(
     val brandName: String = "JANUSHAN ICE CREAM",
     val tagline: String = "A Scoop of Happiness",

@@ -1399,8 +1399,7 @@ fun ExploreScreen(
     }
     val filtered = remember(state.products, state.query, selectedCategory) {
         state.products.filter { p ->
-            val q = state.query.trim()
-            val queryMatch = q.isBlank() || p.name.contains(q, true) || p.flavour.contains(q, true) || p.category.contains(q, true)
+            val queryMatch = p.matchesCatalogueQuery(state.query)
             val categoryMatch = selectedCategory == null || selectedCategory == "All" || p.category.equals(selectedCategory, true)
             queryMatch && categoryMatch && !p.archived
         }.sortedBy { it.displayOrder }
