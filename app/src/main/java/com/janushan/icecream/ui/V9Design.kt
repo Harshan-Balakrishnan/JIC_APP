@@ -82,6 +82,21 @@ import kotlinx.coroutines.delay
 // cream/white carries most of the information.
 // ============================================================
 
+// Shared presentation state only. A null theme keeps the standard Janushan palette.
+internal val LocalFestivalTheme = staticCompositionLocalOf<String?> { null }
+
+internal data class FestivalPalette(val pageTop: Color, val pageBottom: Color, val glow: Color, val accent: Color, val indicator: Color)
+
+internal fun festivalPalette(theme: String?): FestivalPalette? = when (theme) {
+    "pongal" -> FestivalPalette(Color(0xFFFFF9ED), Color(0xFFFFF1DB), Color(0xFFE3A633), Color(0xFF744000), Color(0xFFFFE5AF))
+    "newyear" -> FestivalPalette(Color(0xFFFFFAF0), Color(0xFFFFEEDC), Color(0xFFC55B24), Color(0xFF7C2C1B), Color(0xFFFFE1CD))
+    "deepavali" -> FestivalPalette(Color(0xFFFFF8F3), Color(0xFFF8ECFA), Color(0xFFC8843B), Color(0xFF62246E), Color(0xFFF1DEF5))
+    "vesak" -> FestivalPalette(Color(0xFFF5FAFF), Color(0xFFEDF3FF), Color(0xFF779DD8), Color(0xFF244781), Color(0xFFDCE9FF))
+    "halloween" -> FestivalPalette(Color(0xFFFFF8F1), Color(0xFFF8ECF8), Color(0xFFE68325), Color(0xFF602C68), Color(0xFFF4DEED))
+    "christmas" -> FestivalPalette(Color(0xFFF5FBF7), Color(0xFFFFF2F0), Color(0xFFCF6A5E), Color(0xFF195C43), Color(0xFFDCEFE5))
+    else -> null
+}
+
 private val V10Page = Color(0xFFF6F8FC)
 private val V10Card = Color(0xFFFFFEFC)
 private val V10Cream = Color(0xFFFFF7E8)
@@ -130,17 +145,18 @@ fun V8Background(modifier: Modifier = Modifier) {
         label = "drift"
     )
 
-    Canvas(modifier.background(V10Page)) {
+    val festival = festivalPalette(LocalFestivalTheme.current)
+    Canvas(modifier.background(festival?.pageBottom ?: V10Page)) {
         val w = size.width
         val h = size.height
-        drawRect(Brush.verticalGradient(listOf(Color(0xFFF9FBFF), Color(0xFFF5F7FB))))
+        drawRect(Brush.verticalGradient(listOf(festival?.pageTop ?: Color(0xFFF9FBFF), festival?.pageBottom ?: Color(0xFFF5F7FB))))
         drawCircle(
-            brush = Brush.radialGradient(listOf(Color(0xFFB7D4FF).copy(alpha = 0.22f), Color.Transparent)),
+            brush = Brush.radialGradient(listOf((festival?.glow ?: Color(0xFFB7D4FF)).copy(alpha = 0.22f), Color.Transparent)),
             radius = w * 0.46f,
             center = Offset(w * 1.0f, h * (0.08f + drift))
         )
         drawCircle(
-            brush = Brush.radialGradient(listOf(Color(0xFFFFE3A7).copy(alpha = 0.16f), Color.Transparent)),
+            brush = Brush.radialGradient(listOf((festival?.glow ?: Color(0xFFFFE3A7)).copy(alpha = 0.16f), Color.Transparent)),
             radius = w * 0.34f,
             center = Offset(w * 0.02f, h * (0.58f - drift))
         )
