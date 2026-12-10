@@ -15,6 +15,7 @@ class PromotionSnapshotMapperTest {
         assertEquals(1000L, p.startsAt)
         assertEquals(2000L, p.endsAt)
         assertEquals(listOf("cone"), p.productIds)
+        assertEquals(Long.MAX_VALUE, promotionFromFields("p", mapOf("endsAt" to Long.MAX_VALUE))!!.endsAt)
     }
     @Test fun withholdsUnsupportedAndMalformedOffers() {
         assertNull(promotionFromFields("p", mapOf("type" to "FIXED", "value" to 10)))
