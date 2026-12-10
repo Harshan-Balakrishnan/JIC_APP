@@ -1717,6 +1717,44 @@ fun ProductDetailsScreen(
                     }
                 }
             }
+            if (product.isPurchasable) {
+                item {
+                    Surface(
+                        color = Color(0xFF061D59),
+                        contentColor = White,
+                        shape = RoundedCornerShape(22.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().animateContentSize().padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Surface(color = Color(0xFF173C85), shape = RoundedCornerShape(14.dp)) {
+                                    Icon(Icons.Default.Icecream, null, tint = Gold, modifier = Modifier.padding(10.dp).size(21.dp))
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("YOUR SELECTION", color = GoldSoft, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                    Text("Ready when you are", color = White, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                                }
+                            }
+                            HorizontalDivider(color = White.copy(alpha = .22f))
+                            androidx.compose.animation.AnimatedContent(targetState = qty, label = "selected quantity") { selectedQty ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("$selectedQty × ${display.name}", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                                        if (flavour.isNotBlank()) Text(flavour, color = White.copy(alpha = .8f), fontSize = 11.sp, maxLines = 1)
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Text("Rs. ${product.price.toLong() * selectedQty}", color = White, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                                }
+                            }
+                            Text("Pickup and delivery options are confirmed at checkout.", color = White.copy(alpha = .82f), fontSize = 10.sp, lineHeight = 15.sp)
+                        }
+                    }
+                }
+            }
         }
     }
 }
