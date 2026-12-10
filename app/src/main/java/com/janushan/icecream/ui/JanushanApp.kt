@@ -1925,9 +1925,12 @@ fun CheckoutScreen(
                     if (!state.isOnline) Text("You are offline. Reconnect to place your order; your cart is saved.", color = White, fontSize = 13.sp)
                     else if (!state.settings.acceptingOrders) Text(state.settings.temporaryClosureMessage, color = White, fontSize = 13.sp)
                     else if (fulfilment == FulfilmentType.DELIVERY && !state.deliveryQuote.available) Text("Choose your location to confirm delivery availability and fee.", color = White, fontSize = 13.sp)
-                    Row { Text("Total", Modifier.weight(1f)); Text("Rs. $total", fontSize = 22.sp, fontWeight = FontWeight.Black) }
+                    if (BuildConfig.USE_FIREBASE) {
+                        Text("Prices and offer eligibility are confirmed when the order is placed.", color = White.copy(alpha = .9f), fontSize = 11.sp)
+                    }
+                    Row { Text(if (BuildConfig.USE_FIREBASE) "Estimated total" else "Total", Modifier.weight(1f)); Text("Rs. $total", fontSize = 22.sp, fontWeight = FontWeight.Black) }
                     JanushanPrimaryButton(
-                        if (loading) "Securing your order…" else "Place Order • Rs. $total",
+                        if (loading) "Securing your order…" else if (BuildConfig.USE_FIREBASE) "Place Order • Est. Rs. $total" else "Place Order • Rs. $total",
                         onClick = {
                             if (paymentMethod == PaymentMethod.CARD || paymentMethod == PaymentMethod.ONLINE) { error = "This payment gateway is not connected yet. Choose Cash or Bank Transfer."; return@JanushanPrimaryButton }
                             loading = true; error = null
