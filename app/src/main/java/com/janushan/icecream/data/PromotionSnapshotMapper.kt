@@ -21,7 +21,7 @@ internal fun promotionFromFields(id: String, fields: Map<String, Any?>): Promoti
         is Timestamp -> value.toDate().time
         is Number -> {
             val d = value.toDouble()
-            if (d.isFinite() && d >= 0 && d <= 253402300799999.0 && d % 1.0 == 0.0) d.toLong() else null
+            if (d.isFinite() && d >= 0 && d <= Long.MAX_VALUE.toDouble() && d % 1.0 == 0.0) d.toLong() else null
         }
         else -> null
     }
