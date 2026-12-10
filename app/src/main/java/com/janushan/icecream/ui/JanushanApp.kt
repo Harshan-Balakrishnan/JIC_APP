@@ -169,8 +169,25 @@ fun JanushanApp(startRoute: String? = null, vm: AppViewModel = viewModel()) {
     val current =
         nav.currentBackStackEntryAsState().value?.destination?.route
 
+    // Re-evaluate the preview schedule while any screen is open, not only on Home.
+    var festivalNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000)
+            festivalNow = System.currentTimeMillis()
+        }
+    }
+    val activeFestival = when {
+        BuildConfig.USE_ERP_API_PREVIEW && !BuildConfig.USE_FIREBASE ->
+            state.festivalPublication?.takeIf { it.expiresAtMillis > festivalNow }?.theme
+        !BuildConfig.USE_FIREBASE -> activeDemoFestival(state.settings, festivalNow)
+        else -> null
+    }
+    val festival = festivalPalette(activeFestival)
+
+    CompositionLocalProvider(LocalFestivalTheme provides activeFestival) {
     Scaffold(
-        containerColor = Color(0xFFF6F8FC),
+        containerColor = festival?.pageBottom ?: Color(0xFFF6F8FC),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
 
@@ -207,9 +224,9 @@ fun JanushanApp(startRoute: String? = null, vm: AppViewModel = viewModel()) {
                                     label = { Text(tab.label, maxLines = 1) },
                                     alwaysShowLabel = true,
                                     colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = RoyalBlue,
-                                        selectedTextColor = RoyalBlue,
-                                        indicatorColor = MilkSoft,
+                                        selectedIconColor = festival?.accent ?: RoyalBlue,
+                                        selectedTextColor = festival?.accent ?: RoyalBlue,
+                                        indicatorColor = festival?.indicator ?: MilkSoft,
                                         unselectedIconColor = MidnightNavy.copy(alpha = .72f),
                                         unselectedTextColor = MidnightNavy.copy(alpha = .72f)
                                     )
@@ -441,6 +458,7 @@ fun JanushanApp(startRoute: String? = null, vm: AppViewModel = viewModel()) {
                 }
             }
         }
+    }
     }
 }
 
