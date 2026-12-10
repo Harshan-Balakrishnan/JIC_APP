@@ -18,8 +18,9 @@ object AppContainer {
         cart = DataStoreCartRepository(appContext)
 
         val firebaseEnabled = BuildConfig.USE_FIREBASE
+        val demoPromotions = if (firebaseEnabled) null else DemoPromotionRepository(appContext)
         val baseOrders: OrderRepository =
-            if (firebaseEnabled) FirebaseOrderRepository() else DemoOrderRepository()
+            if (firebaseEnabled) FirebaseOrderRepository() else DemoOrderRepository(checkNotNull(demoPromotions))
 
         products = when {
             BuildConfig.USE_ERP_API_PREVIEW ->
@@ -43,7 +44,7 @@ object AppContainer {
             analytics = FirebaseBusinessAnalyticsRepository()
         } else {
             rewards = DemoRewardRepository()
-            promotions = DemoPromotionRepository(appContext)
+            promotions = checkNotNull(demoPromotions)
             settings = DemoSettingsRepository(appContext)
             analytics = DemoBusinessAnalyticsRepository()
         }

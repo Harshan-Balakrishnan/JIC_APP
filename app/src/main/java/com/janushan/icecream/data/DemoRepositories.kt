@@ -3,6 +3,7 @@ package com.janushan.icecream.data
 import android.content.Context
 import com.janushan.icecream.domain.model.*
 import com.janushan.icecream.domain.pricing.CartPricing
+import com.janushan.icecream.domain.pricing.PromotionPricing
 import com.janushan.icecream.domain.repository.*
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.flow.*
@@ -383,7 +384,7 @@ class DataStoreCartRepository(context: Context) : CartRepository {
     }
 }
 
-class DemoOrderRepository : OrderRepository {
+class DemoOrderRepository(private val promotions: PromotionRepository) : OrderRepository {
     private val orders = MutableStateFlow<List<CustomerOrder>>(emptyList())
     override fun observeOrders(): Flow<List<CustomerOrder>> = orders
     override fun observeAllOrders(): Flow<List<CustomerOrder>> = orders
@@ -391,8 +392,10 @@ class DemoOrderRepository : OrderRepository {
         if(items.isEmpty()) return Result.failure(IllegalStateException("Cart is empty"))
         if(fulfilment == FulfilmentType.DELIVERY && items.any { !it.product.deliveryAvailable }) return Result.failure(IllegalStateException("One or more products are pickup-only."))
         val subtotal = CartPricing.subtotal(items)
-        val promotion = promotionId?.let { DemoPromotionRepository.current(it) }
-        val discount = if (promotion != null && promotion.active && subtotal >= promotion.minimumSpend) (subtotal * promotion.percentage.coerceIn(0,100) / 100) else 0
+        val promotion = promotionId?.let { id -> promotions.observePromotions().first().firstOrNull { it.id == id } }
+        val calculated = promotion?.let { PromotionPricing.discount(items, it, System.currentTimeMillis()) }
+        if (promotionId != null && calculated == null) return Result.failure(IllegalStateException("Offer is unavailable or its minimum spend has not been reached."))
+        val discount = calculated ?: 0
         val total=CartPricing.total(items, fulfilment, deliveryFee) - discount
         val order=CustomerOrder(id="demo-${System.currentTimeMillis()}", orderNumber="JIC-${System.currentTimeMillis().toString().takeLast(6)}", items=items, fulfilmentType=fulfilment, subtotal=subtotal, discount=discount, promotionTitle=promotion?.title.orEmpty(), total=total, paymentMethod=paymentMethod, paymentStatus=if(paymentMethod==PaymentMethod.BANK_TRANSFER) PaymentStatus.AWAITING_RECEIPT else PaymentStatus.NOT_REQUIRED, deliveryFee=if(fulfilment==FulfilmentType.DELIVERY) deliveryFee else 0, deliveryAddress=deliveryAddress, deliveryLatitude=deliveryLatitude, deliveryLongitude=deliveryLongitude, timingType=timingType, scheduledStartAt=scheduledStartAt)
         orders.value=listOf(order)+orders.value
@@ -448,7 +451,9 @@ class DemoPromotionRepository(context: Context) : PromotionRepository {
                         active = o.optBoolean("active", true),
                         minimumSpend = o.optInt("minimumSpend", 0),
                         startsAt = o.optLong("startsAt", 0L),
-                        endsAt = o.optLong("endsAt", Long.MAX_VALUE)
+                        endsAt = o.optLong("endsAt", Long.MAX_VALUE),
+                        productIds = o.optJSONArray("productIds")?.let { ids -> (0 until ids.length()).mapNotNull { i -> ids.optString(i).takeIf(String::isNotBlank) } } ?: emptyList(),
+                        categories = o.optJSONArray("categories")?.let { ids -> (0 until ids.length()).mapNotNull { i -> ids.optString(i).takeIf(String::isNotBlank) } } ?: emptyList()
                     ))
                 }
             }
@@ -467,22 +472,18 @@ class DemoPromotionRepository(context: Context) : PromotionRepository {
                 put("minimumSpend", it.minimumSpend)
                 put("startsAt", it.startsAt)
                 put("endsAt", it.endsAt)
+                put("productIds", JSONArray(it.productIds))
+                put("categories", JSONArray(it.categories))
             })
         }
         prefs.edit().putString("json", array.toString()).apply()
     }
 
     private fun defaultPromotions() = listOf(
-        Promotion("weekend", "Weekend Scoop Deal", "Enjoy 10% off selected favourites.", 10, true),
-        Promotion("happy-hour", "Happy Scoop Hour", "Extra sweetness on selected treats this week.", 15, true)
+        Promotion("weekend", "Weekend Scoop Deal", "Enjoy 10% off your order.", 10, true),
+        Promotion("happy-hour", "Happy Scoop Hour", "Enjoy 15% off your order.", 15, true)
     )
 
-    companion object {
-        fun current(id: String): Promotion? = listOf(
-            Promotion("weekend", "Weekend Scoop Deal", "Enjoy 10% off selected favourites.", 10, true),
-            Promotion("happy-hour", "Happy Scoop Hour", "Extra sweetness on selected treats this week.", 15, true)
-        ).firstOrNull { it.id == id }
-    }
 }
 
 class DemoBusinessAnalyticsRepository : BusinessAnalyticsRepository {

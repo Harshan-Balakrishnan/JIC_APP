@@ -53,6 +53,7 @@ import com.janushan.icecream.R
 import coil3.compose.AsyncImage
 import com.janushan.icecream.domain.model.*
 import com.janushan.icecream.domain.pricing.CartPricing
+import com.janushan.icecream.domain.pricing.PromotionPricing
 import com.janushan.icecream.ui.components.*
 import com.janushan.icecream.ui.theme.*
 import com.janushan.icecream.domain.analytics.calculateBusinessSnapshot
@@ -1844,7 +1845,7 @@ fun CheckoutScreen(
     var deliveryLocation by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var timingType by remember { mutableStateOf(OrderTimingType.ASAP) }
     var scheduledStartAt by remember { mutableStateOf<Long?>(null) }
-    var selectedPromotionId by remember(state.promotions) { mutableStateOf(state.promotions.firstOrNull { it.active }?.id) }
+    var selectedPromotionId by remember { mutableStateOf<String?>(null) }
     var locationMessage by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -1897,7 +1898,9 @@ fun CheckoutScreen(
     val deliveryFee = if (fulfilment == FulfilmentType.DELIVERY) state.deliveryQuote.fee else 0
     val promotion = state.promotions.firstOrNull { it.id == selectedPromotionId && isPromotionCurrentlyActive(it) }
     val activePromotions = state.promotions.filter(::isPromotionCurrentlyActive)
-    val promotionDiscount = promotion?.let { promo -> if (subtotal >= promo.minimumSpend) (subtotal * promo.percentage.coerceIn(0, 100) / 100).coerceAtMost(subtotal) else 0 } ?: 0
+    val calculatedDiscount = promotion?.let { PromotionPricing.discount(state.cart, it, System.currentTimeMillis()) }
+    val promotionDiscount = calculatedDiscount ?: 0
+    val selectedPromotionValid = selectedPromotionId == null || (promotion != null && calculatedDiscount != null)
     val total = (CartPricing.total(state.cart, fulfilment, deliveryFee) - promotionDiscount).coerceAtLeast(0)
     val fulfilmentAvailable = when (fulfilment) {
         FulfilmentType.PICKUP -> state.settings.pickupEnabled
@@ -1905,6 +1908,7 @@ fun CheckoutScreen(
     }
     val canPlace = !BuildConfig.USE_ERP_PREVIEW && !BuildConfig.USE_ERP_API_PREVIEW && state.isOnline && state.settings.acceptingOrders && state.cart.isNotEmpty() &&
         paymentOptions.isNotEmpty() &&
+        selectedPromotionValid &&
         fulfilmentAvailable &&
         !(state.settings.minimumOrder > 0 && subtotal < state.settings.minimumOrder) &&
         (timingType == OrderTimingType.ASAP || scheduledStartAt != null)
@@ -2077,6 +2081,9 @@ fun CheckoutScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = checkoutChipColors
                             )
+                            if (!selectedPromotionValid) {
+                                Text("This offer is unavailable or its minimum spend has not been reached. Choose another offer or select No offer.", color = BrandRed, fontSize = 11.sp)
+                            }
                             activePromotions.forEach { promo ->
                                 FilterChip(
                                     selected = selectedPromotionId == promo.id,

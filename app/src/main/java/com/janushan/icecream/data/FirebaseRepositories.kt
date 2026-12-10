@@ -510,19 +510,8 @@ class FirebasePromotionRepository(
                 close(err)
                 return@addSnapshotListener
             }
-            val list = snap?.documents?.map { d ->
-                Promotion(
-                    id = d.id,
-                    title = d.getString("title") ?: "",
-                    description = d.getString("description") ?: "",
-                    percentage = (d.getLong("percentage") ?: 0L).toInt(),
-                    active = d.getBoolean("active") ?: true,
-                    minimumSpend = (d.getLong("minimumSpend") ?: 0L).toInt(),
-                    startsAt = (d.getLong("startsAt") ?: 0L),
-                    endsAt = (d.getLong("endsAt") ?: Long.MAX_VALUE),
-                    productIds = (d.get("productIds") as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
-                    categories = (d.get("categories") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
-                )
+            val list = snap?.documents?.mapNotNull { d ->
+                promotionFromFields(d.id, d.data ?: emptyMap())
             }?.sortedBy { it.title } ?: emptyList()
             trySend(list)
         }
