@@ -3442,6 +3442,11 @@ private fun AdminSettingsCard(
     var maxKmText by remember(settings.deliveryMaxKm) { mutableStateOf(settings.deliveryMaxKm.toString()) }
     var latText by remember(settings.storeLatitude) { mutableStateOf(settings.storeLatitude.toString()) }
     var lngText by remember(settings.storeLongitude) { mutableStateOf(settings.storeLongitude.toString()) }
+    var leadMinutesText by remember(settings) { mutableStateOf(settings.scheduleLeadMinutes.toString()) }
+    var horizonDaysText by remember(settings) { mutableStateOf(settings.scheduleHorizonDays.toString()) }
+    var ordersPerSlotText by remember(settings) { mutableStateOf(settings.maxScheduledOrdersPerSlot.toString()) }
+    val scheduleLimits = parseScheduleLimits(leadMinutesText, horizonDaysText, ordersPerSlotText)
+
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -3698,26 +3703,32 @@ private fun AdminSettingsCard(
                     if (draft.scheduledOrdersEnabled) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
-                                value = draft.scheduleLeadMinutes.toString(),
-                                onValueChange = { draft = draft.copy(scheduleLeadMinutes = it.filter { c -> c.isDigit() }.toIntOrNull()?.coerceIn(30, 240) ?: 45) },
+                                value = leadMinutesText,
+                                onValueChange = { if (it.length <= 6 && it.all { c -> c in '0'..'9' }) leadMinutesText = it },
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                                 label = { Text("Lead time (min)") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
                             OutlinedTextField(
-                                value = draft.scheduleHorizonDays.toString(),
-                                onValueChange = { draft = draft.copy(scheduleHorizonDays = it.filter { c -> c.isDigit() }.toIntOrNull()?.coerceIn(1, 14) ?: 7) },
+                                value = horizonDaysText,
+                                onValueChange = { if (it.length <= 6 && it.all { c -> c in '0'..'9' }) horizonDaysText = it },
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                                 label = { Text("Booking window (days)") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
                             OutlinedTextField(
-                                value = draft.maxScheduledOrdersPerSlot.toString(),
-                                onValueChange = { draft = draft.copy(maxScheduledOrdersPerSlot = it.filter { c -> c.isDigit() }.toIntOrNull()?.coerceIn(1, 50) ?: 8) },
+                                value = ordersPerSlotText,
+                                onValueChange = { if (it.length <= 6 && it.all { c -> c in '0'..'9' }) ordersPerSlotText = it },
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                                 label = { Text("Orders / slot") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            if (scheduleLimits == null) {
+                                Text("Enter 30–240 minutes, 1–14 days, and 1–50 orders per slot.", color = BrandRed, fontSize = 11.sp)
+                            }
                         }
                     }
                 }
@@ -3848,8 +3859,18 @@ private fun AdminSettingsCard(
             }
 
             Button(
-                onClick = { onSave(draft) },
-                enabled = BuildConfig.USE_FIREBASE || festivalScheduleError(draft) == null,
+                onClick = {
+                    val limits = scheduleLimits
+                    if (!draft.scheduledOrdersEnabled || limits != null) {
+                        onSave(if (draft.scheduledOrdersEnabled && limits != null) draft.copy(
+                            scheduleLeadMinutes = limits.leadMinutes,
+                            scheduleHorizonDays = limits.horizonDays,
+                            maxScheduledOrdersPerSlot = limits.ordersPerSlot
+                        ) else draft)
+                    }
+                },
+                enabled = (!draft.scheduledOrdersEnabled || scheduleLimits != null) &&
+                    (BuildConfig.USE_FIREBASE || festivalScheduleError(draft) == null),
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = White, contentColor = MidnightNavy)

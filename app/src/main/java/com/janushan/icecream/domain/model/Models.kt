@@ -47,6 +47,21 @@ fun Product.matchesCatalogueQuery(query: String): Boolean {
         .any { it.contains(term, ignoreCase = true) }
 }
 
+data class ScheduleLimits(val leadMinutes: Int, val horizonDays: Int, val ordersPerSlot: Int)
+
+/** Parse complete values only; incomplete edits never silently change business settings. */
+fun parseScheduleLimits(lead: String, horizon: String, capacity: String): ScheduleLimits? {
+    fun digits(value: String): Int? {
+        if (value.isEmpty() || value.length > 6 || value.any { it !in '0'..'9' }) return null
+        return value.toIntOrNull()
+    }
+    val leadMinutes = digits(lead) ?: return null
+    val horizonDays = digits(horizon) ?: return null
+    val ordersPerSlot = digits(capacity) ?: return null
+    if (leadMinutes !in 30..240 || horizonDays !in 1..14 || ordersPerSlot !in 1..50) return null
+    return ScheduleLimits(leadMinutes, horizonDays, ordersPerSlot)
+}
+
 data class AppSettings(
     val brandName: String = "JANUSHAN ICE CREAM",
     val tagline: String = "A Scoop of Happiness",
