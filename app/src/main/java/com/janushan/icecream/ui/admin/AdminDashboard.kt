@@ -52,6 +52,7 @@ fun AdminBusinessDashboard(
     onAddProduct: () -> Unit,
     onToggleOrders: () -> Unit,
     rangeLabel: String = "7-day",
+    analyticsSourceLabel: String = "Device estimate",
     loading: Boolean = false,
     onRefresh: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -66,7 +67,7 @@ fun AdminBusinessDashboard(
                 Column(Modifier.weight(1f)) {
                     Text("BUSINESS COMMAND CENTRE", color = AdminBlue, fontSize = 9.sp, fontWeight = FontWeight.Black)
                     Text("Run Janushan at a glance", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Black)
-                    Text(if (loading) "Refreshing live business data…" else "Server-validated analytics • $rangeLabel window", color = Ink.copy(alpha = .55f), fontSize = 9.sp)
+                    Text(if (loading) "Refreshing business data…" else "$analyticsSourceLabel • $rangeLabel window", color = Ink.copy(alpha = .70f), fontSize = 12.sp)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(color = AdminBlueSoft, shape = RoundedCornerShape(14.dp)) {
@@ -82,15 +83,16 @@ fun AdminBusinessDashboard(
                 DashboardMetric("Open", snapshot.openOrders.toString(), "needs action", Modifier.weight(1f), attention = snapshot.openOrders > 0)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DashboardMetric(rangeLabel, "Rs. ${snapshot.rangeSales}", "sales", Modifier.weight(1f))
+                DashboardMetric(rangeLabel, "Rs. ${snapshot.rangeSales}", "order value", Modifier.weight(1f))
                 DashboardMetric("Avg order", "Rs. ${snapshot.averageOrderValue}", "recent avg", Modifier.weight(1f))
             }
+            Text("Order values can include unpaid or unfulfilled orders. They are not cash collected or profit.", color = Ink.copy(alpha = .75f), fontSize = 12.sp, lineHeight = 17.sp)
             Surface(color = MilkSoft, shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AttentionRow(Icons.Default.Payment, "Payment reviews", snapshot.pendingPayments, snapshot.pendingPayments > 0)
+                    AttentionRow(Icons.Default.Payment, "Payments pending", snapshot.pendingPayments, snapshot.pendingPayments > 0)
                     AttentionRow(Icons.Default.Inventory2, "Low stock", snapshot.lowStockProducts, snapshot.lowStockProducts > 0)
                     AttentionRow(Icons.Default.Inventory2, "Out of stock", snapshot.outOfStockProducts, snapshot.outOfStockProducts > 0)
-                    AttentionRow(Icons.Default.Schedule, "Scheduled orders", snapshot.scheduledOrders, snapshot.scheduledOrders > 0)
+                    AttentionRow(Icons.Default.Schedule, "Scheduled in period", snapshot.scheduledOrders, snapshot.scheduledOrders > 0)
                 }
             }
             Surface(color = AdminBlueSoft, shape = RoundedCornerShape(16.dp)) {

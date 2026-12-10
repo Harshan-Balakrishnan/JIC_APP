@@ -9,6 +9,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -121,7 +122,8 @@ fun ProductCard(
     onClick: () -> Unit,
     onAdd: () -> Unit
 ) {
-    var pressed by remember { mutableStateOf(false) }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     val cardScale by animateFloatAsState(
         targetValue = if (pressed) .975f else 1f,
         animationSpec = spring(stiffness = 700f),
@@ -142,15 +144,13 @@ fun ProductCard(
             .fillMaxWidth()
             .scale(cardScale)
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) {
-                pressed = true
-                onClick()
-            },
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            ),
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = Cream),
-        elevation = CardDefaults.cardElevation(defaultElevation = 7.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column {
             Box(
@@ -212,7 +212,7 @@ fun ProductCard(
                 androidx.compose.animation.AnimatedVisibility(!product.isPurchasable, modifier = Modifier.align(Alignment.BottomStart)) {
                     Surface(Modifier.padding(10.dp), color = BrandRed, shape = RoundedCornerShape(50.dp)) {
                         Text(
-                            if (product.stockManaged && product.stockQuantity <= 0) "Sold out" else "Unavailable",
+                            if (product.previewOnly) "Preview only" else if (product.stockManaged && product.stockQuantity <= 0) "Sold out" else "Unavailable",
                             color = White,
                             fontSize = 8.sp,
                             fontWeight = FontWeight.Black,
@@ -242,7 +242,7 @@ fun ProductCard(
                             disabledContainerColor = ProductCardBlueLine.copy(alpha = .55f)
                         )
                     ) {
-                        Icon(Icons.Default.AddShoppingCart, contentDescription = "Add ${product.name} to cart", modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.AddShoppingCart, contentDescription = if (product.flavourRequired) "Choose flavour for ${product.name}" else "Add ${product.name} to cart", modifier = Modifier.size(18.dp))
                     }
                 }
                 androidx.compose.animation.AnimatedVisibility(product.available && !product.deliveryAvailable) {
@@ -252,12 +252,6 @@ fun ProductCard(
                     Text("Only ${product.stockQuantity} left", color = BrandRed, fontSize = 9.sp, fontWeight = FontWeight.Black)
                 }
             }
-        }
-    }
-    LaunchedEffect(pressed) {
-        if (pressed) {
-            kotlinx.coroutines.delay(100)
-            pressed = false
         }
     }
 }

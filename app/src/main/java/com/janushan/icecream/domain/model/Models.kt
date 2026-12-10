@@ -39,6 +39,29 @@ fun Product.localized(language: String): Product = when (language.lowercase()) {
     else -> this
 }
 
+/** Search the original and translated catalogue fields regardless of display language. */
+fun Product.matchesCatalogueQuery(query: String): Boolean {
+    val term = query.trim()
+    if (term.isEmpty()) return true
+    return listOf(name, nameTa, nameSi, flavour, flavourTa, flavourSi, category, categoryTa, categorySi)
+        .any { it.contains(term, ignoreCase = true) }
+}
+
+data class ScheduleLimits(val leadMinutes: Int, val horizonDays: Int, val ordersPerSlot: Int)
+
+/** Parse complete values only; incomplete edits never silently change business settings. */
+fun parseScheduleLimits(lead: String, horizon: String, capacity: String): ScheduleLimits? {
+    fun digits(value: String): Int? {
+        if (value.isEmpty() || value.length > 6 || value.any { it !in '0'..'9' }) return null
+        return value.toIntOrNull()
+    }
+    val leadMinutes = digits(lead) ?: return null
+    val horizonDays = digits(horizon) ?: return null
+    val ordersPerSlot = digits(capacity) ?: return null
+    if (leadMinutes !in 30..240 || horizonDays !in 1..14 || ordersPerSlot !in 1..50) return null
+    return ScheduleLimits(leadMinutes, horizonDays, ordersPerSlot)
+}
+
 data class AppSettings(
     val brandName: String = "JANUSHAN ICE CREAM",
     val tagline: String = "A Scoop of Happiness",
@@ -91,7 +114,13 @@ data class AppSettings(
     val scheduledOrdersEnabled: Boolean = true,
     val scheduleLeadMinutes: Int = 45,
     val scheduleHorizonDays: Int = 7,
-    val maxScheduledOrdersPerSlot: Int = 8
+    val maxScheduledOrdersPerSlot: Int = 8,
+    // Demo-only until a single shared staging configuration is available.
+    val festivalEnabled: Boolean = false,
+    val festivalAutoFixed: Boolean = false,
+    val festivalTheme: String = "",
+    val festivalStartDate: String = "",
+    val festivalEndDate: String = ""
 )
 
 data class CartItem(

@@ -3,6 +3,7 @@ package com.janushan.icecream.data
 import android.content.Context
 import com.janushan.icecream.domain.model.*
 import com.janushan.icecream.domain.pricing.CartPricing
+import com.janushan.icecream.domain.pricing.PromotionPricing
 import com.janushan.icecream.domain.repository.*
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.flow.*
@@ -185,7 +186,12 @@ class DemoSettingsRepository(context: Context) : SettingsRepository {
             scheduledOrdersEnabled = prefs.getBoolean("scheduledOrdersEnabled", true),
             scheduleLeadMinutes = prefs.getInt("scheduleLeadMinutes", 45),
             scheduleHorizonDays = prefs.getInt("scheduleHorizonDays", 7),
-            maxScheduledOrdersPerSlot = prefs.getInt("maxScheduledOrdersPerSlot", 8)
+            maxScheduledOrdersPerSlot = prefs.getInt("maxScheduledOrdersPerSlot", 8),
+            festivalEnabled = prefs.getBoolean("festivalEnabled", false),
+            festivalAutoFixed = prefs.getBoolean("festivalAutoFixed", false),
+            festivalTheme = prefs.getString("festivalTheme", null) ?: "",
+            festivalStartDate = prefs.getString("festivalStartDate", null) ?: "",
+            festivalEndDate = prefs.getString("festivalEndDate", null) ?: ""
         )
     }
 
@@ -216,6 +222,11 @@ class DemoSettingsRepository(context: Context) : SettingsRepository {
             .putString("mascotSuccessImageUrl", v.mascotSuccessImageUrl)
             .putString("mascotProfileImageUrl", v.mascotProfileImageUrl)
             .putString("mascotAdminImageUrl", v.mascotAdminImageUrl)
+            .putBoolean("festivalEnabled", v.festivalEnabled)
+            .putBoolean("festivalAutoFixed", v.festivalAutoFixed)
+            .putString("festivalTheme", v.festivalTheme)
+            .putString("festivalStartDate", v.festivalStartDate)
+            .putString("festivalEndDate", v.festivalEndDate)
             .putBoolean("deliveryEnabled", v.deliveryEnabled)
             .putBoolean("pickupEnabled", v.pickupEnabled)
             .putInt("deliveryFee", v.deliveryFee)
@@ -268,20 +279,16 @@ class DataStoreCartRepository(context: Context) : CartRepository {
             }
 
     override suspend fun add(product: Product, quantity: Int) {
-        if (!product.isPurchasable || quantity <= 0) return
         store.edit { preferences ->
             val current = decode(preferences[CART_JSON_KEY].orEmpty()).toMutableList()
+            validateCartIncrease(product, current, quantity)
             val key = cartKey(product)
             val index = current.indexOfFirst { it.cartKey == key }
             if (index >= 0) {
                 val old = current[index]
-                val requested = old.quantity + quantity
-                val cap = if (product.stockManaged) product.stockQuantity else Int.MAX_VALUE
-                current[index] = old.copy(quantity = requested.coerceAtMost(cap.coerceAtLeast(0)))
+                current[index] = old.copy(product = product, quantity = old.quantity + quantity)
             } else {
-                val cap = if (product.stockManaged) product.stockQuantity else quantity
-                val safeQty = quantity.coerceAtMost(cap.coerceAtLeast(0))
-                if (safeQty > 0) current += CartItem(product = product, quantity = safeQty, cartKey = key)
+                current += CartItem(product = product, quantity = quantity, cartKey = key)
             }
             preferences[CART_JSON_KEY] = encode(current)
         }
@@ -294,10 +301,10 @@ class DataStoreCartRepository(context: Context) : CartRepository {
             val index = current.indexOfFirst { it.cartKey == id }
             if (index < 0) return@edit
             val item = current[index]
-            val updated = item.quantity + delta
-            val capped = if (item.product.stockManaged) updated.coerceAtMost(item.product.stockQuantity) else updated
-            if (capped <= 0) current.removeAt(index)
-            else current[index] = item.copy(quantity = capped)
+            if (delta > 0) validateCartIncrease(item.product, current, delta)
+            val updated = item.quantity.toLong() + delta.toLong()
+            if (updated <= 0) current.removeAt(index)
+            else current[index] = item.copy(quantity = updated.toInt())
             preferences[CART_JSON_KEY] = encode(current)
         }
     }
@@ -327,6 +334,7 @@ class DataStoreCartRepository(context: Context) : CartRepository {
                 .put("imageUrl", item.product.imageUrl)
                 .put("flavour", item.product.flavour)
                 .put("category", item.product.category)
+                .put("deliveryAvailable", item.product.deliveryAvailable)
                 .put("stockManaged", item.product.stockManaged)
                 .put("stockQuantity", item.product.stockQuantity)
                 .put("lowStockThreshold", item.product.lowStockThreshold)
@@ -357,6 +365,7 @@ class DataStoreCartRepository(context: Context) : CartRepository {
                                 imageUrl = o.optString("imageUrl"),
                                 flavour = o.optString("flavour"),
                                 category = o.optString("category"),
+                                deliveryAvailable = o.optBoolean("deliveryAvailable", false),
                                 stockManaged = o.optBoolean("stockManaged", false),
                                 stockQuantity = o.optInt("stockQuantity", 0),
                                 lowStockThreshold = o.optInt("lowStockThreshold", 5)
@@ -375,7 +384,7 @@ class DataStoreCartRepository(context: Context) : CartRepository {
     }
 }
 
-class DemoOrderRepository : OrderRepository {
+class DemoOrderRepository(private val promotions: PromotionRepository) : OrderRepository {
     private val orders = MutableStateFlow<List<CustomerOrder>>(emptyList())
     override fun observeOrders(): Flow<List<CustomerOrder>> = orders
     override fun observeAllOrders(): Flow<List<CustomerOrder>> = orders
@@ -383,8 +392,10 @@ class DemoOrderRepository : OrderRepository {
         if(items.isEmpty()) return Result.failure(IllegalStateException("Cart is empty"))
         if(fulfilment == FulfilmentType.DELIVERY && items.any { !it.product.deliveryAvailable }) return Result.failure(IllegalStateException("One or more products are pickup-only."))
         val subtotal = CartPricing.subtotal(items)
-        val promotion = promotionId?.let { DemoPromotionRepository.current(it) }
-        val discount = if (promotion != null && promotion.active && subtotal >= promotion.minimumSpend) (subtotal * promotion.percentage.coerceIn(0,100) / 100) else 0
+        val promotion = promotionId?.let { id -> promotions.observePromotions().first().firstOrNull { it.id == id } }
+        val calculated = promotion?.let { PromotionPricing.discount(items, it, System.currentTimeMillis()) }
+        if (promotionId != null && calculated == null) return Result.failure(IllegalStateException("Offer is unavailable or its minimum spend has not been reached."))
+        val discount = calculated ?: 0
         val total=CartPricing.total(items, fulfilment, deliveryFee) - discount
         val order=CustomerOrder(id="demo-${System.currentTimeMillis()}", orderNumber="JIC-${System.currentTimeMillis().toString().takeLast(6)}", items=items, fulfilmentType=fulfilment, subtotal=subtotal, discount=discount, promotionTitle=promotion?.title.orEmpty(), total=total, paymentMethod=paymentMethod, paymentStatus=if(paymentMethod==PaymentMethod.BANK_TRANSFER) PaymentStatus.AWAITING_RECEIPT else PaymentStatus.NOT_REQUIRED, deliveryFee=if(fulfilment==FulfilmentType.DELIVERY) deliveryFee else 0, deliveryAddress=deliveryAddress, deliveryLatitude=deliveryLatitude, deliveryLongitude=deliveryLongitude, timingType=timingType, scheduledStartAt=scheduledStartAt)
         orders.value=listOf(order)+orders.value
@@ -440,7 +451,9 @@ class DemoPromotionRepository(context: Context) : PromotionRepository {
                         active = o.optBoolean("active", true),
                         minimumSpend = o.optInt("minimumSpend", 0),
                         startsAt = o.optLong("startsAt", 0L),
-                        endsAt = o.optLong("endsAt", Long.MAX_VALUE)
+                        endsAt = o.optLong("endsAt", Long.MAX_VALUE),
+                        productIds = o.optJSONArray("productIds")?.let { ids -> (0 until ids.length()).mapNotNull { i -> ids.optString(i).takeIf(String::isNotBlank) } } ?: emptyList(),
+                        categories = o.optJSONArray("categories")?.let { ids -> (0 until ids.length()).mapNotNull { i -> ids.optString(i).takeIf(String::isNotBlank) } } ?: emptyList()
                     ))
                 }
             }
@@ -459,22 +472,18 @@ class DemoPromotionRepository(context: Context) : PromotionRepository {
                 put("minimumSpend", it.minimumSpend)
                 put("startsAt", it.startsAt)
                 put("endsAt", it.endsAt)
+                put("productIds", JSONArray(it.productIds))
+                put("categories", JSONArray(it.categories))
             })
         }
         prefs.edit().putString("json", array.toString()).apply()
     }
 
     private fun defaultPromotions() = listOf(
-        Promotion("weekend", "Weekend Scoop Deal", "Enjoy 10% off selected favourites.", 10, true),
-        Promotion("happy-hour", "Happy Scoop Hour", "Extra sweetness on selected treats this week.", 15, true)
+        Promotion("weekend", "Weekend Scoop Deal", "Enjoy 10% off your order.", 10, true),
+        Promotion("happy-hour", "Happy Scoop Hour", "Enjoy 15% off your order.", 15, true)
     )
 
-    companion object {
-        fun current(id: String): Promotion? = listOf(
-            Promotion("weekend", "Weekend Scoop Deal", "Enjoy 10% off selected favourites.", 10, true),
-            Promotion("happy-hour", "Happy Scoop Hour", "Extra sweetness on selected treats this week.", 15, true)
-        ).firstOrNull { it.id == id }
-    }
 }
 
 class DemoBusinessAnalyticsRepository : BusinessAnalyticsRepository {
