@@ -915,9 +915,15 @@ fun V8HomeScreen(
     onOrder: (String) -> Unit
 ) {
     val featured = state.products.firstOrNull { it.featured && it.isPurchasable } ?: state.products.firstOrNull { it.isPurchasable }
-    val popular = state.products.filter { it.popular && it.isPurchasable }.sortedBy { it.displayOrder }.ifEmpty {
-        state.products.filter { it.isPurchasable }.sortedBy { it.displayOrder }.take(6)
-    }
+    val popular = state.products
+        .filter { it.popular && it.isPurchasable && it.id != featured?.id }
+        .sortedBy { it.displayOrder }
+        .ifEmpty {
+            state.products
+                .filter { it.isPurchasable && it.id != featured?.id }
+                .sortedBy { it.displayOrder }
+                .take(6)
+        }
     val discoverTags = remember(state.products, state.language) {
         state.products
             .filter { it.isPurchasable }
