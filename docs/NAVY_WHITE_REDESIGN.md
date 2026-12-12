@@ -6,31 +6,54 @@ Navy blue and white are the official primary JANUSHAN brand colours. This refres
 
 ## Implemented in this branch
 
+### Design system
+
 - Rebuilt the Material 3 theme tokens in `ui/theme/Theme.kt`.
-- Preserved existing public colour names (`MidnightNavy`, `Navy`, `RoyalBlue`, `White`, `Cream`, `MilkSoft`, `Gold`, `Ink`) so current screens continue compiling against the same theme API.
-- Set a consistent navy/white Material 3 colour scheme with accessible text/surface roles and a restrained gold/berry accent system.
-- Added editorial serif display typography with sans-serif interface typography using Android's built-in font families. No external font dependency or licensing uncertainty was introduced.
-- Refreshed the active V10 storefront tokens, white page surfaces, navy hero overlay, hero height and signature/product typography in `ui/V9Design.kt`.
-- Refined the active bottom navigation in `ui/JanushanApp.kt`: navy selection, white surface, clearer selected state, larger labels and a minimum 48dp vertical interaction area.
-- Removed persistent storage of raw OCR text from bank-transfer receipt submissions in `functions/index.js`. OCR text is still processed transiently to produce the existing automated checks; the order stores the resulting check flags and receipt URL rather than a raw OCR preview.
+- Preserved the existing public colour names so current screens continue compiling against the same theme API.
+- Established a navy/white Material 3 colour scheme with readable text/surface roles and restrained gold/berry accents.
+- Added editorial serif display typography with sans-serif interface typography using Android's built-in font families; no external font dependency was introduced.
+- Refined the shared shape system.
 
-## Design rules going forward
+### Customer storefront
 
-1. Navy and white remain dominant on every customer and admin screen.
-2. Gold is a small premium accent, not a competing primary colour.
-3. Product/flavour colours may appear only as supporting details and should not recolour the overall application.
-4. Product photography, not gradients, mascots or decorative shapes, should lead the storefront.
-5. Keep text readable, interactive targets comfortably tappable and status meanings clear without relying on colour alone.
-6. Preserve all current order, stock, payment, reward and Firebase server-authoritative behaviour.
+- Refreshed the active V10 storefront page and card surfaces to a clean white / pale-blue neutral foundation with navy brand moments.
+- Reworked the hero banner with stronger navy contrast, a larger photographic stage, restrained gold promotion treatment, brand heritage line and animated mascot.
+- The hero can fall back to the first purchasable featured product image when no configured banner image is available; configured banner images remain preferred.
+- Hero title and subtitle respect configured Tamil and Sinhala variants when available.
+- Added a dynamic flavour/category discovery rail sourced from purchasable catalogue products. Selecting a tag uses the existing search callback.
+- Reordered the home journey around brand hero, discovery, search and popular products.
+- Removed duplicate pickup/delivery shortcuts because both previously navigated to the same menu and did not actually set fulfilment mode.
+- Increased popular product card width and image height for better product photography.
+- Added a dedicated navy signature-product panel with product image, description, price and a product-details action.
+- Preserved existing favourites, product detail navigation, cart addition, offers, rewards, latest-order tracking, announcements and store contact/directions.
+
+### Navigation
+
+- Refined the active bottom navigation: navy selection, white surface, clearer selected state, larger labels and a minimum 48dp vertical interaction area.
+
+### Receipt privacy
+
+- Stopped retaining raw OCR text from bank-transfer receipt submissions in order documents.
+- OCR text is still processed transiently to produce the existing automated checks. The order retains the resulting check flags and receipt URL; final payment confirmation still requires bank-side verification.
+
+### CI
+
+- Added `.github/workflows/android-ci.yml` to run Android debug unit tests and assemble a debug APK on pushes to main/feature branches and pull requests to main.
+- The workflow uses demo mode for debug builds; it does not need or commit Firebase configuration.
+- A successful run uploads a temporary debug APK artifact for review.
 
 ## Verification status
 
-This branch contains source edits only. An Android build, unit tests, Firebase Emulator tests and physical-device visual review have not yet been run in this environment. Do not treat this branch as release-ready until those checks pass.
+- The source edits and branch tree were inspected after changes.
+- The new CI workflow has been added, but its first run must complete successfully before the Android build and unit-test status can be claimed.
+- No Firebase Emulator tests or physical-device visual review have yet been run.
+- No production deployment, release build or Play Store release was performed.
+- This draft branch is not release-ready until CI, Firebase rules tests and device review pass.
 
 ## Remaining high-priority work
 
-- Inspect and safely separate public customer-facing configuration from private business settings before tightening the currently public settings reads.
-- Implement account deletion with a data-retention policy for financial/order records.
+- Inspect and safely separate public customer-facing configuration from private business settings before tightening currently public settings reads.
+- Implement account deletion with an approved data-retention policy for financial/order records.
 - Add automated Firestore and Storage rules tests.
 - Review upload content validation and receipt retention policy.
-- Complete the admin screen redesign and the remaining customer screen polish.
+- Complete the remaining admin and customer screen redesigns.
