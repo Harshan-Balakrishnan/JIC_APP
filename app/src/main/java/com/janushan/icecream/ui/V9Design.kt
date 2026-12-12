@@ -79,18 +79,18 @@ import kotlinx.coroutines.delay
 // cream/white carries most of the information.
 // ============================================================
 
-private val V10Page = Color(0xFFF6F8FC)
-private val V10Card = Color(0xFFFFFEFC)
-private val V10Cream = Color(0xFFFFF7E8)
-private val V10Blue = Color(0xFF00008B)
-private val V10BlueDeep = Color(0xFF001A63)
-private val V10BlueSoft = Color(0xFFEAF1FF)
-private val V10Ink = Color(0xFF111827)
-private val V10Muted = Color(0xFF6B7280)
-private val V10Line = Color(0xFFDCE5F5)
+private val V10Page = Color(0xFFF7F9FC)
+private val V10Card = Color(0xFFFFFFFF)
+private val V10Cream = Color(0xFFF0F4FA)
+private val V10Blue = Color(0xFF0B2F6B)
+private val V10BlueDeep = Color(0xFF071B49)
+private val V10BlueSoft = Color(0xFFE7EDF7)
+private val V10Ink = Color(0xFF111C31)
+private val V10Muted = Color(0xFF657187)
+private val V10Line = Color(0xFFD5DEEA)
 private val V10Green = Color(0xFF168A4C)
 private val V10Red = Color(0xFFD92842)
-private val V10Gold = Color(0xFFE9AE3C)
+private val V10Gold = Color(0xFFC99535)
 
 // Local storefront helper. The app-level helper in JanushanApp.kt is private
 // to that file, so V9Design must not reference it directly.
@@ -130,7 +130,7 @@ fun V8Background(modifier: Modifier = Modifier) {
     Canvas(modifier.background(V10Page)) {
         val w = size.width
         val h = size.height
-        drawRect(Brush.verticalGradient(listOf(Color(0xFFF9FBFF), Color(0xFFF5F7FB))))
+        drawRect(Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF2F5FA))))
         drawCircle(
             brush = Brush.radialGradient(listOf(Color(0xFFB7D4FF).copy(alpha = 0.22f), Color.Transparent)),
             radius = w * 0.46f,
@@ -284,17 +284,43 @@ private fun V10MilkWave(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun V10Hero(settings: AppSettings, promotion: Promotion?, onExplore: () -> Unit, onOffers: () -> Unit) {
-    val banners = remember(settings.bannerImageUrls, settings.bannerImageUrl) {
-        (settings.bannerImageUrls + settings.bannerImageUrl).filter { it.isNotBlank() }.distinct().take(8)
-            .ifEmpty { listOf("") }
+private fun V10Hero(
+    settings: AppSettings,
+    promotion: Promotion?,
+    featured: Product?,
+    language: String,
+    onExplore: () -> Unit,
+    onOffers: () -> Unit
+) {
+    val banners = remember(settings.bannerImageUrls, settings.bannerImageUrl, featured?.imageUrl) {
+        val configured = (settings.bannerImageUrls + settings.bannerImageUrl)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(8)
+        configured.ifEmpty {
+            listOf(featured?.imageUrl?.takeIf { it.isNotBlank() } ?: "")
+        }
     }
+    val heroTitle = when (language.lowercase()) {
+        "ta" -> settings.heroTitleTa.ifBlank { settings.heroTitle }
+        "si" -> settings.heroTitleSi.ifBlank { settings.heroTitle }
+        else -> settings.heroTitle
+    }.ifBlank { "A Scoop of Happiness." }
+    val heroSubtitle = when (language.lowercase()) {
+        "ta" -> settings.heroSubtitleTa.ifBlank { settings.heroSubtitle }
+        "si" -> settings.heroSubtitleSi.ifBlank { settings.heroSubtitle }
+        else -> settings.heroSubtitle
+    }.ifBlank { "Premium ice cream • Since 2004 • Made in Sri Lanka" }
+
     val listState = rememberLazyListState()
     val transition = rememberInfiniteTransition(label = "v10-hero")
     val mascotOffset by transition.animateFloat(
         initialValue = 0f,
         targetValue = -4f,
-        animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(
+            tween(2600, easing = FastOutSlowInEasing),
+            RepeatMode.Reverse
+        ),
         label = "mascot-float"
     )
 
@@ -302,20 +328,20 @@ private fun V10Hero(settings: AppSettings, promotion: Promotion?, onExplore: () 
         if (banners.size > 1) {
             var next = 0
             while (true) {
-                delay(5000)
+                delay(5200)
                 next = (next + 1) % banners.size
                 listState.animateScrollToItem(next)
             }
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
-                .height(288.dp)
-                .clip(RoundedCornerShape(30.dp))
-                .shadow(12.dp, RoundedCornerShape(30.dp))
+                .height(306.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .shadow(12.dp, RoundedCornerShape(28.dp))
         ) {
             LazyRow(
                 state = listState,
@@ -328,14 +354,14 @@ private fun V10Hero(settings: AppSettings, promotion: Promotion?, onExplore: () 
                         if (imageUrl.isBlank()) {
                             Image(
                                 painter = painterResource(R.drawable.jic_banner),
-                                contentDescription = "Janushan Ice Cream promotion",
+                                contentDescription = "Janushan Ice Cream hero",
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
                             )
                         } else {
                             AsyncImage(
                                 model = imageUrl,
-                                contentDescription = "Janushan Ice Cream promotion",
+                                contentDescription = "Janushan Ice Cream hero",
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
                             )
@@ -343,70 +369,114 @@ private fun V10Hero(settings: AppSettings, promotion: Promotion?, onExplore: () 
                         Box(
                             Modifier.fillMaxSize().background(
                                 Brush.horizontalGradient(
-                                    listOf(Color(0xFF00144A).copy(alpha = .93f), Color(0xFF00144A).copy(alpha = .52f), Color.Transparent)
+                                    listOf(
+                                        Color(0xFF071B49).copy(alpha = .97f),
+                                        Color(0xFF0B2F6B).copy(alpha = .78f),
+                                        Color(0xFF071B49).copy(alpha = .12f)
+                                    )
                                 )
                             )
                         )
                     }
                 }
             }
+
             Column(
-                Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 132.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 19.dp, end = 138.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 Surface(color = V10Gold, shape = RoundedCornerShape(50.dp)) {
-                    Row(Modifier.padding(horizontal = 9.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Icon(Icons.Default.AutoAwesome, null, tint = V10Ink, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(5.dp))
                         Text(
-                            if ((promotion?.percentage ?: 0) > 0) "${promotion?.percentage ?: 0}% OFF TODAY" else "TODAY'S SWEET PICK",
+                            if ((promotion?.percentage ?: 0) > 0) "${promotion?.percentage ?: 0}% OFF TODAY" else "A LITTLE JOY, EVERY DAY",
                             color = V10Ink,
                             fontSize = 8.sp,
-                            fontWeight = FontWeight.Black
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = .4.sp
                         )
                     }
                 }
-                Text(settings.heroTitle.ifBlank { "Taste the happiness." }, color = White, fontSize = 29.sp, lineHeight = 31.sp, fontWeight = FontWeight.Black, maxLines = 2)
-                Text(settings.heroSubtitle.ifBlank { "Fresh, creamy ice cream made for your best moments." }, color = White.copy(alpha = .92f), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 3)
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(
+                    heroTitle,
+                    color = White,
+                    fontSize = 29.sp,
+                    lineHeight = 34.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 3
+                )
+                Text(
+                    heroSubtitle,
+                    color = White.copy(alpha = .92f),
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                    maxLines = 3
+                )
+                Text(
+                    "VAVUNIYA • SINCE 2004",
+                    color = White.copy(alpha = .78f),
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.1.sp
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = onExplore,
                         shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = White, contentColor = V10Ink),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = White,
+                            contentColor = V10BlueDeep
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
                     ) {
                         Icon(Icons.Default.Icecream, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text("Menu", fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Explore menu", fontSize = 10.sp, fontWeight = FontWeight.Black)
                     }
                     if (promotion != null) {
                         OutlinedButton(
                             onClick = onOffers,
                             shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, White.copy(alpha = .72f)),
+                            border = BorderStroke(1.dp, White.copy(alpha = .76f)),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = White),
-                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp)
-                        ) { Text("Offers", fontSize = 10.sp, fontWeight = FontWeight.Black) }
+                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 9.dp)
+                        ) {
+                            Text("Offers", fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        }
                     }
                 }
             }
+
             if (settings.mascotHomeImageUrl.isBlank()) {
                 Image(
                     painter = painterResource(R.drawable.mascot_peek),
                     contentDescription = "JANU mascot",
-                    modifier = Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = mascotOffset.dp).size(132.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .offset(x = 6.dp, y = mascotOffset.dp)
+                        .size(132.dp),
                     contentScale = ContentScale.Fit
                 )
             } else {
                 AsyncImage(
                     model = settings.mascotHomeImageUrl,
                     contentDescription = "JANU mascot",
-                    modifier = Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = mascotOffset.dp).size(132.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .offset(x = 6.dp, y = mascotOffset.dp)
+                        .size(132.dp),
                     contentScale = ContentScale.Fit
                 )
             }
             V10MilkWave(Modifier.align(Alignment.BottomCenter))
         }
+
         if (banners.size > 1) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -418,10 +488,138 @@ private fun V10Hero(settings: AppSettings, promotion: Promotion?, onExplore: () 
                     Box(
                         Modifier
                             .padding(horizontal = 3.dp)
-                            .size(if (selected) 16.dp else 6.dp, 6.dp)
+                            .size(if (selected) 18.dp else 6.dp, 6.dp)
                             .clip(CircleShape)
                             .background(if (selected) V10Blue else V10Blue.copy(alpha = .22f))
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun V10CategoryRail(tags: List<String>, onSelect: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        V10Section("Find your next favourite")
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(end = 4.dp)
+        ) {
+            items(tags, key = { it }) { tag ->
+                Surface(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .clickable { onSelect(tag) },
+                    color = White,
+                    shape = RoundedCornerShape(50.dp),
+                    border = BorderStroke(1.dp, V10Line)
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.Icecream,
+                            contentDescription = null,
+                            tint = V10Blue,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            tag,
+                            color = V10BlueDeep,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun V10SignatureCard(product: Product, isSignature: Boolean, onView: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = V10BlueDeep,
+        shape = RoundedCornerShape(26.dp),
+        shadowElevation = 5.dp
+    ) {
+        Row(Modifier.fillMaxWidth().height(178.dp)) {
+            Box(Modifier.width(142.dp).fillMaxHeight()) {
+                ProductImage(product, Modifier.fillMaxSize())
+                Surface(
+                    Modifier.align(Alignment.TopStart).padding(9.dp),
+                    color = White.copy(alpha = .94f),
+                    shape = RoundedCornerShape(50.dp)
+                ) {
+                    Text(
+                        if (isSignature) "SIGNATURE" else "START HERE",
+                        color = V10BlueDeep,
+                        fontSize = 7.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = .6.sp,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                    )
+                }
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(V10Blue, V10BlueDeep)
+                        )
+                    )
+                    .padding(horizontal = 13.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    if (isSignature) "JANUSHAN SIGNATURE" else "A GOOD PLACE TO START",
+                    color = V10Gold,
+                    fontSize = 7.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = .8.sp
+                )
+                Text(
+                    product.name,
+                    color = White,
+                    fontSize = 17.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 2
+                )
+                Text(
+                    product.description.ifBlank { "A little moment of happiness in every scoop." },
+                    color = White.copy(alpha = .78f),
+                    fontSize = 9.sp,
+                    lineHeight = 13.sp,
+                    maxLines = 2
+                )
+                Spacer(Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Rs. ${product.price}",
+                        color = White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = onView,
+                        shape = RoundedCornerShape(11.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = White,
+                            contentColor = V10BlueDeep
+                        ),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+                    ) {
+                        Text("Discover", fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    }
                 }
             }
         }
@@ -493,7 +691,7 @@ private fun V10ProductCard(product: Product, isFavourite: Boolean, onFavourite: 
         elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
     ) {
         Column {
-            Box(Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))) {
+            Box(Modifier.fillMaxWidth().height(164.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))) {
                 ProductImage(product, Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, V10Ink.copy(alpha = .16f)))))
                 val badge = when {
@@ -526,7 +724,7 @@ private fun V10ProductCard(product: Product, isFavourite: Boolean, onFavourite: 
                 }
             }
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(product.name, color = V10Ink, fontSize = 14.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                Text(product.name, color = V10BlueDeep, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(
                     listOf(product.flavour, product.category).filter { it.isNotBlank() }.joinToString(" • "),
                     color = V10Muted,
@@ -645,7 +843,7 @@ private fun V10Story() {
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("Serving Vavuniya since 2004", color = V10Ink, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                Text("Serving Vavuniya since 2004", color = V10BlueDeep, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text("Local roots. Better scoops. A reason to come back.", color = V10Muted, fontSize = 9.sp, lineHeight = 13.sp)
             }
             Text("♥", color = V10Red, fontSize = 20.sp, fontWeight = FontWeight.Black)
@@ -717,8 +915,29 @@ fun V8HomeScreen(
     onOrder: (String) -> Unit
 ) {
     val featured = state.products.firstOrNull { it.featured && it.isPurchasable } ?: state.products.firstOrNull { it.isPurchasable }
-    val popular = state.products.filter { it.popular && it.isPurchasable }.sortedBy { it.displayOrder }.ifEmpty {
-        state.products.filter { it.isPurchasable }.sortedBy { it.displayOrder }.take(6)
+    val hasPopularProducts = state.products.any {
+        it.popular && it.isPurchasable && it.id != featured?.id
+    }
+    val popular = state.products
+        .filter { it.popular && it.isPurchasable && it.id != featured?.id }
+        .sortedBy { it.displayOrder }
+        .ifEmpty {
+            state.products
+                .filter { it.isPurchasable && it.id != featured?.id }
+                .sortedBy { it.displayOrder }
+                .take(6)
+        }
+    val discoverTags = remember(state.products, state.language) {
+        state.products
+            .filter { it.isPurchasable }
+            .flatMap { product ->
+                val localized = product.localized(state.language)
+                listOf(localized.flavour, localized.category)
+            }
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(10)
     }
     val promos = state.promotions.filter(::isPromotionCurrentlyActive).take(5)
     val latest = state.orders.firstOrNull()
@@ -738,7 +957,6 @@ fun V8HomeScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item { V10TopBar(state, onCart) }
-            item { V10Search(state.query, vm::search, onExplore) }
 
             if (!state.isOnline) {
                 item {
@@ -767,26 +985,38 @@ fun V8HomeScreen(
                 }
             }
 
-            item { V10Hero(state.settings, promos.firstOrNull(), onExplore, onOffers) }
+            item { V10Hero(state.settings, promos.firstOrNull(), featured, state.language, onExplore, onOffers) }
 
-            item {
-                V10Section("Order in seconds")
-                Spacer(Modifier.height(8.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    V10QuickChoice(Icons.Default.ShoppingBag, "Pickup", "Ready when you arrive", onExplore)
-                    V10QuickChoice(Icons.Default.DeliveryDining, "Delivery", "Fresh to your door", onExplore)
-                }
+            if (discoverTags.isNotEmpty()) {
+                item { V10CategoryRail(discoverTags, onFlavour) }
             }
+
+            item { V10Search(state.query, vm::search, onExplore) }
 
             if (popular.isNotEmpty()) {
                 item {
-                    V10Section("Popular right now", "SEE MENU", onExplore)
+                    V10Section(if (hasPopularProducts) "The crowd favourites" else "Explore the menu", "SEE MENU", onExplore)
                     Spacer(Modifier.height(8.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(end = 4.dp)) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 4.dp)) {
                         items(popular.take(6), key = { it.id }) { p ->
-                            V10ProductCard(p.localized(state.language), state.favouriteIds.contains(p.id), { vm.toggleFavourite(p.id) }, { onProduct(p.id) }, { vm.add(p) }, Modifier.width(190.dp))
+                            V10ProductCard(
+                                p.localized(state.language),
+                                state.favouriteIds.contains(p.id),
+                                { vm.toggleFavourite(p.id) },
+                                { onProduct(p.id) },
+                                { vm.add(p) },
+                                Modifier.width(204.dp)
+                            )
                         }
                     }
+                }
+            }
+
+            if (featured != null) {
+                item {
+                    V10Section(if (featured.featured) "The JANUSHAN signature" else "A scoop to start with", "DISCOVER", { onProduct(featured.id) })
+                    Spacer(Modifier.height(8.dp))
+                    V10SignatureCard(featured.localized(state.language), featured.featured) { onProduct(featured.id) }
                 }
             }
 
@@ -810,28 +1040,6 @@ fun V8HomeScreen(
                 }
             }
 
-            if (featured != null) {
-                item {
-                    V10Section("Signature scoop", "VIEW", { onProduct(featured.id) })
-                    Spacer(Modifier.height(8.dp))
-                    Card(colors = CardDefaults.cardColors(containerColor = V10Card), shape = RoundedCornerShape(26.dp), elevation = CardDefaults.cardElevation(6.dp)) {
-                        Row(Modifier.fillMaxWidth().height(152.dp)) {
-                            ProductImage(featured.localized(state.language), Modifier.width(150.dp).fillMaxHeight())
-                            Column(Modifier.padding(13.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("JANUSHAN SIGNATURE", color = V10Blue, fontSize = 7.sp, fontWeight = FontWeight.Black)
-                                Text(featured.localized(state.language).name, color = V10Ink, fontSize = 18.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                                Text(featured.localized(state.language).description, color = V10Muted, fontSize = 9.sp, maxLines = 3)
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Rs. ${featured.price}", color = V10Blue, fontSize = 16.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-                                    Button(onClick = { onProduct(featured.id) }, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = V10Blue), contentPadding = PaddingValues(horizontal = 9.dp, vertical = 7.dp)) {
-                                        Text("View", fontSize = 9.sp, fontWeight = FontWeight.Black)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
 
             item { V10Story() }
             item { V10StoreCard(state.settings) }
