@@ -284,17 +284,43 @@ private fun V10MilkWave(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun V10Hero(settings: AppSettings, promotion: Promotion?, onExplore: () -> Unit, onOffers: () -> Unit) {
-    val banners = remember(settings.bannerImageUrls, settings.bannerImageUrl) {
-        (settings.bannerImageUrls + settings.bannerImageUrl).filter { it.isNotBlank() }.distinct().take(8)
-            .ifEmpty { listOf("") }
+private fun V10Hero(
+    settings: AppSettings,
+    promotion: Promotion?,
+    featured: Product?,
+    language: String,
+    onExplore: () -> Unit,
+    onOffers: () -> Unit
+) {
+    val banners = remember(settings.bannerImageUrls, settings.bannerImageUrl, featured?.imageUrl) {
+        val configured = (settings.bannerImageUrls + settings.bannerImageUrl)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(8)
+        configured.ifEmpty {
+            listOf(featured?.imageUrl?.takeIf { it.isNotBlank() } ?: "")
+        }
     }
+    val heroTitle = when (language.lowercase()) {
+        "ta" -> settings.heroTitleTa.ifBlank { settings.heroTitle }
+        "si" -> settings.heroTitleSi.ifBlank { settings.heroTitle }
+        else -> settings.heroTitle
+    }.ifBlank { "A Scoop of Happiness." }
+    val heroSubtitle = when (language.lowercase()) {
+        "ta" -> settings.heroSubtitleTa.ifBlank { settings.heroSubtitle }
+        "si" -> settings.heroSubtitleSi.ifBlank { settings.heroSubtitle }
+        else -> settings.heroSubtitle
+    }.ifBlank { "Premium ice cream • Since 2004 • Made in Sri Lanka" }
+
     val listState = rememberLazyListState()
     val transition = rememberInfiniteTransition(label = "v10-hero")
     val mascotOffset by transition.animateFloat(
         initialValue = 0f,
         targetValue = -4f,
-        animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(
+            tween(2600, easing = FastOutSlowInEasing),
+            RepeatMode.Reverse
+        ),
         label = "mascot-float"
     )
 
@@ -302,20 +328,20 @@ private fun V10Hero(settings: AppSettings, promotion: Promotion?, onExplore: () 
         if (banners.size > 1) {
             var next = 0
             while (true) {
-                delay(5000)
+                delay(5200)
                 next = (next + 1) % banners.size
                 listState.animateScrollToItem(next)
             }
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
-                .height(300.dp)
-                .clip(RoundedCornerShape(26.dp))
-                .shadow(12.dp, RoundedCornerShape(30.dp))
+                .height(306.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .shadow(12.dp, RoundedCornerShape(28.dp))
         ) {
             LazyRow(
                 state = listState,
@@ -328,14 +354,14 @@ private fun V10Hero(settings: AppSettings, promotion: Promotion?, onExplore: () 
                         if (imageUrl.isBlank()) {
                             Image(
                                 painter = painterResource(R.drawable.jic_banner),
-                                contentDescription = "Janushan Ice Cream promotion",
+                                contentDescription = "Janushan Ice Cream hero",
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
                             )
                         } else {
                             AsyncImage(
                                 model = imageUrl,
-                                contentDescription = "Janushan Ice Cream promotion",
+                                contentDescription = "Janushan Ice Cream hero",
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
                             )
@@ -343,70 +369,114 @@ private fun V10Hero(settings: AppSettings, promotion: Promotion?, onExplore: () 
                         Box(
                             Modifier.fillMaxSize().background(
                                 Brush.horizontalGradient(
-                                    listOf(Color(0xFF071B49).copy(alpha = .96f), Color(0xFF0B2F6B).copy(alpha = .72f), Color.Transparent)
+                                    listOf(
+                                        Color(0xFF071B49).copy(alpha = .97f),
+                                        Color(0xFF0B2F6B).copy(alpha = .78f),
+                                        Color(0xFF071B49).copy(alpha = .12f)
+                                    )
                                 )
                             )
                         )
                     }
                 }
             }
+
             Column(
-                Modifier.align(Alignment.CenterStart).padding(start = 18.dp, end = 132.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 19.dp, end = 138.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 Surface(color = V10Gold, shape = RoundedCornerShape(50.dp)) {
-                    Row(Modifier.padding(horizontal = 9.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Icon(Icons.Default.AutoAwesome, null, tint = V10Ink, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(5.dp))
                         Text(
-                            if ((promotion?.percentage ?: 0) > 0) "${promotion?.percentage ?: 0}% OFF TODAY" else "TODAY'S SWEET PICK",
+                            if ((promotion?.percentage ?: 0) > 0) "${promotion?.percentage ?: 0}% OFF TODAY" else "A LITTLE JOY, EVERY DAY",
                             color = V10Ink,
                             fontSize = 8.sp,
-                            fontWeight = FontWeight.Black
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = .4.sp
                         )
                     }
                 }
-                Text(settings.heroTitle.ifBlank { "A little joy in every scoop." }, color = White, fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black, maxLines = 2)
-                Text(settings.heroSubtitle.ifBlank { "Fresh, creamy ice cream made for your best moments." }, color = White.copy(alpha = .92f), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 3)
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(
+                    heroTitle,
+                    color = White,
+                    fontSize = 29.sp,
+                    lineHeight = 34.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 3
+                )
+                Text(
+                    heroSubtitle,
+                    color = White.copy(alpha = .92f),
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                    maxLines = 3
+                )
+                Text(
+                    "VAVUNIYA • SINCE 2004",
+                    color = White.copy(alpha = .78f),
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.1.sp
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = onExplore,
                         shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = White, contentColor = V10Ink),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = White,
+                            contentColor = V10BlueDeep
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
                     ) {
                         Icon(Icons.Default.Icecream, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text("Menu", fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Explore menu", fontSize = 10.sp, fontWeight = FontWeight.Black)
                     }
                     if (promotion != null) {
                         OutlinedButton(
                             onClick = onOffers,
                             shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, White.copy(alpha = .72f)),
+                            border = BorderStroke(1.dp, White.copy(alpha = .76f)),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = White),
-                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp)
-                        ) { Text("Offers", fontSize = 10.sp, fontWeight = FontWeight.Black) }
+                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 9.dp)
+                        ) {
+                            Text("Offers", fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        }
                     }
                 }
             }
+
             if (settings.mascotHomeImageUrl.isBlank()) {
                 Image(
                     painter = painterResource(R.drawable.mascot_peek),
                     contentDescription = "JANU mascot",
-                    modifier = Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = mascotOffset.dp).size(132.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .offset(x = 6.dp, y = mascotOffset.dp)
+                        .size(132.dp),
                     contentScale = ContentScale.Fit
                 )
             } else {
                 AsyncImage(
                     model = settings.mascotHomeImageUrl,
                     contentDescription = "JANU mascot",
-                    modifier = Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = mascotOffset.dp).size(132.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .offset(x = 6.dp, y = mascotOffset.dp)
+                        .size(132.dp),
                     contentScale = ContentScale.Fit
                 )
             }
             V10MilkWave(Modifier.align(Alignment.BottomCenter))
         }
+
         if (banners.size > 1) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -418,10 +488,138 @@ private fun V10Hero(settings: AppSettings, promotion: Promotion?, onExplore: () 
                     Box(
                         Modifier
                             .padding(horizontal = 3.dp)
-                            .size(if (selected) 16.dp else 6.dp, 6.dp)
+                            .size(if (selected) 18.dp else 6.dp, 6.dp)
                             .clip(CircleShape)
                             .background(if (selected) V10Blue else V10Blue.copy(alpha = .22f))
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun V10CategoryRail(tags: List<String>, onSelect: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        V10Section("Find your next favourite")
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(end = 4.dp)
+        ) {
+            items(tags, key = { it }) { tag ->
+                Surface(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .clickable { onSelect(tag) },
+                    color = White,
+                    shape = RoundedCornerShape(50.dp),
+                    border = BorderStroke(1.dp, V10Line)
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.Icecream,
+                            contentDescription = null,
+                            tint = V10Blue,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            tag,
+                            color = V10BlueDeep,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun V10SignatureCard(product: Product, onView: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = V10BlueDeep,
+        shape = RoundedCornerShape(26.dp),
+        shadowElevation = 5.dp
+    ) {
+        Row(Modifier.fillMaxWidth().height(178.dp)) {
+            Box(Modifier.width(142.dp).fillMaxHeight()) {
+                ProductImage(product, Modifier.fillMaxSize())
+                Surface(
+                    Modifier.align(Alignment.TopStart).padding(9.dp),
+                    color = White.copy(alpha = .94f),
+                    shape = RoundedCornerShape(50.dp)
+                ) {
+                    Text(
+                        "SIGNATURE",
+                        color = V10BlueDeep,
+                        fontSize = 7.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = .6.sp,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                    )
+                }
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(V10Blue, V10BlueDeep)
+                        )
+                    )
+                    .padding(horizontal = 13.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    "A JANUSHAN FAVOURITE",
+                    color = V10Gold,
+                    fontSize = 7.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = .8.sp
+                )
+                Text(
+                    product.name,
+                    color = White,
+                    fontSize = 17.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 2
+                )
+                Text(
+                    product.description.ifBlank { "A little moment of happiness in every scoop." },
+                    color = White.copy(alpha = .78f),
+                    fontSize = 9.sp,
+                    lineHeight = 13.sp,
+                    maxLines = 2
+                )
+                Spacer(Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Rs. ${product.price}",
+                        color = White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = onView,
+                        shape = RoundedCornerShape(11.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = White,
+                            contentColor = V10BlueDeep
+                        ),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+                    ) {
+                        Text("Discover", fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    }
                 }
             }
         }
