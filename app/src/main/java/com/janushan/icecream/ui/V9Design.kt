@@ -79,18 +79,18 @@ import kotlinx.coroutines.delay
 // cream/white carries most of the information.
 // ============================================================
 
-private val V10Page = Color(0xFFF6F8FC)
-private val V10Card = Color(0xFFFFFEFC)
-private val V10Cream = Color(0xFFFFF7E8)
-private val V10Blue = Color(0xFF00008B)
-private val V10BlueDeep = Color(0xFF001A63)
-private val V10BlueSoft = Color(0xFFEAF1FF)
-private val V10Ink = Color(0xFF111827)
-private val V10Muted = Color(0xFF6B7280)
-private val V10Line = Color(0xFFDCE5F5)
+private val V10Page = Color(0xFFF7F9FC)
+private val V10Card = Color(0xFFFFFFFF)
+private val V10Cream = Color(0xFFF0F4FA)
+private val V10Blue = Color(0xFF0B2F6B)
+private val V10BlueDeep = Color(0xFF071B49)
+private val V10BlueSoft = Color(0xFFE7EDF7)
+private val V10Ink = Color(0xFF111C31)
+private val V10Muted = Color(0xFF657187)
+private val V10Line = Color(0xFFD5DEEA)
 private val V10Green = Color(0xFF168A4C)
 private val V10Red = Color(0xFFD92842)
-private val V10Gold = Color(0xFFE9AE3C)
+private val V10Gold = Color(0xFFC99535)
 
 // Local storefront helper. The app-level helper in JanushanApp.kt is private
 // to that file, so V9Design must not reference it directly.
@@ -130,7 +130,7 @@ fun V8Background(modifier: Modifier = Modifier) {
     Canvas(modifier.background(V10Page)) {
         val w = size.width
         val h = size.height
-        drawRect(Brush.verticalGradient(listOf(Color(0xFFF9FBFF), Color(0xFFF5F7FB))))
+        drawRect(Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF2F5FA))))
         drawCircle(
             brush = Brush.radialGradient(listOf(Color(0xFFB7D4FF).copy(alpha = 0.22f), Color.Transparent)),
             radius = w * 0.46f,
@@ -313,8 +313,8 @@ private fun V10Hero(settings: AppSettings, promotion: Promotion?, onExplore: () 
         BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
-                .height(288.dp)
-                .clip(RoundedCornerShape(30.dp))
+                .height(300.dp)
+                .clip(RoundedCornerShape(26.dp))
                 .shadow(12.dp, RoundedCornerShape(30.dp))
         ) {
             LazyRow(
@@ -343,7 +343,7 @@ private fun V10Hero(settings: AppSettings, promotion: Promotion?, onExplore: () 
                         Box(
                             Modifier.fillMaxSize().background(
                                 Brush.horizontalGradient(
-                                    listOf(Color(0xFF00144A).copy(alpha = .93f), Color(0xFF00144A).copy(alpha = .52f), Color.Transparent)
+                                    listOf(Color(0xFF071B49).copy(alpha = .96f), Color(0xFF0B2F6B).copy(alpha = .72f), Color.Transparent)
                                 )
                             )
                         )
@@ -366,7 +366,7 @@ private fun V10Hero(settings: AppSettings, promotion: Promotion?, onExplore: () 
                         )
                     }
                 }
-                Text(settings.heroTitle.ifBlank { "Taste the happiness." }, color = White, fontSize = 29.sp, lineHeight = 31.sp, fontWeight = FontWeight.Black, maxLines = 2)
+                Text(settings.heroTitle.ifBlank { "A little joy in every scoop." }, color = White, fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black, maxLines = 2)
                 Text(settings.heroSubtitle.ifBlank { "Fresh, creamy ice cream made for your best moments." }, color = White.copy(alpha = .92f), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 3)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Button(
@@ -526,7 +526,7 @@ private fun V10ProductCard(product: Product, isFavourite: Boolean, onFavourite: 
                 }
             }
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(product.name, color = V10Ink, fontSize = 14.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                Text(product.name, color = V10BlueDeep, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(
                     listOf(product.flavour, product.category).filter { it.isNotBlank() }.joinToString(" • "),
                     color = V10Muted,
@@ -645,7 +645,7 @@ private fun V10Story() {
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("Serving Vavuniya since 2004", color = V10Ink, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                Text("Serving Vavuniya since 2004", color = V10BlueDeep, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text("Local roots. Better scoops. A reason to come back.", color = V10Muted, fontSize = 9.sp, lineHeight = 13.sp)
             }
             Text("♥", color = V10Red, fontSize = 20.sp, fontWeight = FontWeight.Black)
@@ -818,7 +818,7 @@ fun V8HomeScreen(
                         Row(Modifier.fillMaxWidth().height(152.dp)) {
                             ProductImage(featured.localized(state.language), Modifier.width(150.dp).fillMaxHeight())
                             Column(Modifier.padding(13.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("JANUSHAN SIGNATURE", color = V10Blue, fontSize = 7.sp, fontWeight = FontWeight.Black)
+                                Text("JANUSHAN SIGNATURE", color = V10Blue, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                                 Text(featured.localized(state.language).name, color = V10Ink, fontSize = 18.sp, fontWeight = FontWeight.Black, maxLines = 1)
                                 Text(featured.localized(state.language).description, color = V10Muted, fontSize = 9.sp, maxLines = 3)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
