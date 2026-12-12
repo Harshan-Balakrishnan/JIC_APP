@@ -41,7 +41,7 @@ Navy blue and white are the official primary JANUSHAN brand colours. This refres
 
 - Added `.github/workflows/android-ci.yml` to run Android debug unit tests and assemble a debug APK on pushes to main/feature branches and pull requests to main.
 - The workflow uses demo mode for debug builds; it does not need or commit Firebase configuration.
-- The project keeps its existing default compile SDK setting. CI uses the published Android API 36 platform via the `CI_COMPILE_SDK=36` Gradle override because the hosted SDK repository did not offer API 37 during the first CI setup attempts.
+- The project keeps its existing Android 17 compile SDK setting. CI installs the Android 17 API 37 preview platform from the canary SDK channel, matching the minimum compile SDK required by the repository's current Compose 1.12 dependencies.
 - A successful run uploads a temporary debug APK artifact for review.
 
 ## Verification status
