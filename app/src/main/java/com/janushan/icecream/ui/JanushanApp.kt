@@ -155,7 +155,7 @@ fun JanushanApp(startRoute: String? = null, vm: AppViewModel = viewModel()) {
         nav.currentBackStackEntryAsState().value?.destination?.route
 
     Scaffold(
-        containerColor = Color(0xFFF6F8FC),
+        containerColor = Color(0xFFF7F9FC),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
 
@@ -169,18 +169,18 @@ fun JanushanApp(startRoute: String? = null, vm: AppViewModel = viewModel()) {
                 ) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        color = White,
-                        shape = RoundedCornerShape(24.dp),
+                        color = Color(0xFFFFFFFF),
+                        shape = RoundedCornerShape(20.dp),
                         shadowElevation = 16.dp
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 5.dp),
                             horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             tabs.forEach { t ->
                                 val selected = current == t.route
-                                val itemColor = if (selected) RoyalBlue else MidnightNavy.copy(alpha = .56f)
+                                val itemColor = if (selected) Navy else MidnightNavy.copy(alpha = .68f)
                                 BadgedBox(
                                     modifier = Modifier.weight(1f),
                                     badge = {
@@ -198,16 +198,16 @@ fun JanushanApp(startRoute: String? = null, vm: AppViewModel = viewModel()) {
                                                     restoreState = true
                                                 }
                                             },
-                                        color = if (selected) MilkSoft else Color.Transparent,
+                                        color = if (selected) Color(0xFFE7EDF7) else Color.Transparent,
                                         shape = RoundedCornerShape(19.dp)
                                     ) {
                                         Column(
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp).heightIn(min = 48.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
                                             Icon(t.icon, contentDescription = t.label, tint = itemColor, modifier = Modifier.size(19.dp))
-                                            Text(t.label, color = itemColor, fontSize = 7.5.sp, fontWeight = if (selected) FontWeight.Black else FontWeight.Bold, maxLines = 1)
+                                            Text(t.label, color = itemColor, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                                         }
                                     }
                                 }
