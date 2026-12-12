@@ -1003,6 +1003,14 @@ fun V8HomeScreen(
                 }
             }
 
+            if (featured != null) {
+                item {
+                    V10Section("The JANUSHAN signature", "DISCOVER", { onProduct(featured.id) })
+                    Spacer(Modifier.height(8.dp))
+                    V10SignatureCard(featured.localized(state.language)) { onProduct(featured.id) }
+                }
+            }
+
             if (promos.isNotEmpty()) {
                 item {
                     V10Section("Sweet offers", "VIEW OFFERS", onOffers)
@@ -1023,13 +1031,6 @@ fun V8HomeScreen(
                 }
             }
 
-            if (featured != null) {
-                item {
-                    V10Section("The JANUSHAN signature", "DISCOVER", { onProduct(featured.id) })
-                    Spacer(Modifier.height(8.dp))
-                    V10SignatureCard(featured.localized(state.language)) { onProduct(featured.id) }
-                }
-            }
 
             item { V10Story() }
             item { V10StoreCard(state.settings) }
