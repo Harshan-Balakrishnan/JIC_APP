@@ -48,7 +48,7 @@ jobs:
       - name: Install Android platform and build tools
         shell: bash
         run: |
-          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          "$SDKMANAGER" --channel=3 --install "platforms;android-37" "build-tools;37.0.0" "platform-tools"
           yes | "$SDKMANAGER" --licenses || true
 
       - name: Set up Gradle
@@ -57,7 +57,7 @@ jobs:
       - name: Run unit tests and assemble debug APK
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon -PCI_COMPILE_SDK=36 :app:testDebugUnitTest :app:assembleDebug
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
 
       - name: Upload debug APK
         if: success()
