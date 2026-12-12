@@ -541,7 +541,7 @@ private fun V10CategoryRail(tags: List<String>, onSelect: (String) -> Unit) {
 }
 
 @Composable
-private fun V10SignatureCard(product: Product, onView: () -> Unit) {
+private fun V10SignatureCard(product: Product, isSignature: Boolean, onView: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = V10BlueDeep,
@@ -557,7 +557,7 @@ private fun V10SignatureCard(product: Product, onView: () -> Unit) {
                     shape = RoundedCornerShape(50.dp)
                 ) {
                     Text(
-                        "SIGNATURE",
+                        if (isSignature) "SIGNATURE" else "START HERE",
                         color = V10BlueDeep,
                         fontSize = 7.sp,
                         fontWeight = FontWeight.Black,
@@ -579,7 +579,7 @@ private fun V10SignatureCard(product: Product, onView: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    "A JANUSHAN FAVOURITE",
+                    if (isSignature) "JANUSHAN SIGNATURE" else "A GOOD PLACE TO START",
                     color = V10Gold,
                     fontSize = 7.sp,
                     fontWeight = FontWeight.Black,
@@ -915,6 +915,9 @@ fun V8HomeScreen(
     onOrder: (String) -> Unit
 ) {
     val featured = state.products.firstOrNull { it.featured && it.isPurchasable } ?: state.products.firstOrNull { it.isPurchasable }
+    val hasPopularProducts = state.products.any {
+        it.popular && it.isPurchasable && it.id != featured?.id
+    }
     val popular = state.products
         .filter { it.popular && it.isPurchasable && it.id != featured?.id }
         .sortedBy { it.displayOrder }
@@ -992,7 +995,7 @@ fun V8HomeScreen(
 
             if (popular.isNotEmpty()) {
                 item {
-                    V10Section("The crowd favourites", "SEE MENU", onExplore)
+                    V10Section(if (hasPopularProducts) "The crowd favourites" else "Explore the menu", "SEE MENU", onExplore)
                     Spacer(Modifier.height(8.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 4.dp)) {
                         items(popular.take(6), key = { it.id }) { p ->
@@ -1011,9 +1014,9 @@ fun V8HomeScreen(
 
             if (featured != null) {
                 item {
-                    V10Section("The JANUSHAN signature", "DISCOVER", { onProduct(featured.id) })
+                    V10Section(if (featured.featured) "The JANUSHAN signature" else "A scoop to start with", "DISCOVER", { onProduct(featured.id) })
                     Spacer(Modifier.height(8.dp))
-                    V10SignatureCard(featured.localized(state.language)) { onProduct(featured.id) }
+                    V10SignatureCard(featured.localized(state.language), featured.featured) { onProduct(featured.id) }
                 }
             }
 
