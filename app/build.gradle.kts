@@ -6,6 +6,11 @@ plugins {
 // Firebase is opt-in for local demo builds, but a release build must never silently
 // ship the demo repositories (which intentionally include a demo admin path).
 val useFirebase = (project.findProperty("USE_FIREBASE") as String?)?.toBoolean() ?: false
+// CI may pin a currently published Android SDK platform while the project default
+// remains the app's configured compile SDK.
+val ciCompileSdk = (project.findProperty("CI_COMPILE_SDK") as String?)?.toInt()
+    ?: 37
+
 val googleServicesFile = file("google-services.json")
 if (useFirebase) {
     if (!googleServicesFile.isFile) {
@@ -26,7 +31,7 @@ tasks.configureEach {
 
 android {
     namespace = "com.janushan.icecream"
-    compileSdk = 37
+    compileSdk = ciCompileSdk
 
     defaultConfig {
         applicationId = "com.janushan.icecream"
