@@ -691,7 +691,7 @@ private fun V10ProductCard(product: Product, isFavourite: Boolean, onFavourite: 
         elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
     ) {
         Column {
-            Box(Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))) {
+            Box(Modifier.fillMaxWidth().height(164.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))) {
                 ProductImage(product, Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, V10Ink.copy(alpha = .16f)))))
                 val badge = when {
@@ -918,6 +918,18 @@ fun V8HomeScreen(
     val popular = state.products.filter { it.popular && it.isPurchasable }.sortedBy { it.displayOrder }.ifEmpty {
         state.products.filter { it.isPurchasable }.sortedBy { it.displayOrder }.take(6)
     }
+    val discoverTags = remember(state.products, state.language) {
+        state.products
+            .filter { it.isPurchasable }
+            .flatMap { product ->
+                val localized = product.localized(state.language)
+                listOf(localized.flavour, localized.category)
+            }
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(10)
+    }
     val promos = state.promotions.filter(::isPromotionCurrentlyActive).take(5)
     val latest = state.orders.firstOrNull()
     val cartCount = state.cart.sumOf { it.quantity }
@@ -936,7 +948,6 @@ fun V8HomeScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item { V10TopBar(state, onCart) }
-            item { V10Search(state.query, vm::search, onExplore) }
 
             if (!state.isOnline) {
                 item {
@@ -965,24 +976,28 @@ fun V8HomeScreen(
                 }
             }
 
-            item { V10Hero(state.settings, promos.firstOrNull(), onExplore, onOffers) }
+            item { V10Hero(state.settings, promos.firstOrNull(), featured, state.language, onExplore, onOffers) }
 
-            item {
-                V10Section("Order in seconds")
-                Spacer(Modifier.height(8.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    V10QuickChoice(Icons.Default.ShoppingBag, "Pickup", "Ready when you arrive", onExplore)
-                    V10QuickChoice(Icons.Default.DeliveryDining, "Delivery", "Fresh to your door", onExplore)
-                }
+            if (discoverTags.isNotEmpty()) {
+                item { V10CategoryRail(discoverTags, onFlavour) }
             }
+
+            item { V10Search(state.query, vm::search, onExplore) }
 
             if (popular.isNotEmpty()) {
                 item {
-                    V10Section("Popular right now", "SEE MENU", onExplore)
+                    V10Section("The crowd favourites", "SEE MENU", onExplore)
                     Spacer(Modifier.height(8.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(end = 4.dp)) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 4.dp)) {
                         items(popular.take(6), key = { it.id }) { p ->
-                            V10ProductCard(p.localized(state.language), state.favouriteIds.contains(p.id), { vm.toggleFavourite(p.id) }, { onProduct(p.id) }, { vm.add(p) }, Modifier.width(190.dp))
+                            V10ProductCard(
+                                p.localized(state.language),
+                                state.favouriteIds.contains(p.id),
+                                { vm.toggleFavourite(p.id) },
+                                { onProduct(p.id) },
+                                { vm.add(p) },
+                                Modifier.width(204.dp)
+                            )
                         }
                     }
                 }
@@ -1010,24 +1025,9 @@ fun V8HomeScreen(
 
             if (featured != null) {
                 item {
-                    V10Section("Signature scoop", "VIEW", { onProduct(featured.id) })
+                    V10Section("The JANUSHAN signature", "DISCOVER", { onProduct(featured.id) })
                     Spacer(Modifier.height(8.dp))
-                    Card(colors = CardDefaults.cardColors(containerColor = V10Card), shape = RoundedCornerShape(26.dp), elevation = CardDefaults.cardElevation(6.dp)) {
-                        Row(Modifier.fillMaxWidth().height(152.dp)) {
-                            ProductImage(featured.localized(state.language), Modifier.width(150.dp).fillMaxHeight())
-                            Column(Modifier.padding(13.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("JANUSHAN SIGNATURE", color = V10Blue, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                                Text(featured.localized(state.language).name, color = V10Ink, fontSize = 18.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                                Text(featured.localized(state.language).description, color = V10Muted, fontSize = 9.sp, maxLines = 3)
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Rs. ${featured.price}", color = V10Blue, fontSize = 16.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-                                    Button(onClick = { onProduct(featured.id) }, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = V10Blue), contentPadding = PaddingValues(horizontal = 9.dp, vertical = 7.dp)) {
-                                        Text("View", fontSize = 9.sp, fontWeight = FontWeight.Black)
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    V10SignatureCard(featured.localized(state.language)) { onProduct(featured.id) }
                 }
             }
 
